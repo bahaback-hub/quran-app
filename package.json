@@ -88,7 +88,7 @@
   "homepage": "https://bahaback-hub.github.io/quran-app/",
   "devDependencies": {
     "@capacitor/android": "8.6.2",
-    "@capacitor/cli": "8.6.2",
+    "@capacitor/cli": "8.6.3",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@types/jsdom": "30.0.0",
