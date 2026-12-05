@@ -188,7 +188,21 @@ async function storeOpaqueAudioFile(url: string): Promise<boolean> {
     return false;
   }
   try {
-    const cacheName = url.includes('mp3quran.net') ? RUNTIME_AUDIO_CACHE_NAMES[1]! : RUNTIME_AUDIO_CACHE_NAMES[0]!;
+    // Pick the runtime cache bucket by the URL's actual host, not a substring
+    // scan: `includes('mp3quran.net')` would also match an attacker-crafted
+    // URL like https://mp3quran.net.evil.example/x.mp3 and route its response
+    // into the quran-audio bucket. Worst case either way is a misplaced cache
+    // entry (the URL itself is still the cache key), but host matching keeps
+    // the two buckets honest and silences the CodeQL substring-sanitization
+    // alert on this line.
+    let host = '';
+    try {
+      host = new URL(url).hostname;
+    } catch {
+      host = '';
+    }
+    const isMp3quran = host === 'mp3quran.net' || host.endsWith('.mp3quran.net');
+    const cacheName = isMp3quran ? RUNTIME_AUDIO_CACHE_NAMES[1]! : RUNTIME_AUDIO_CACHE_NAMES[0]!;
     const response = await fetch(url, { mode: 'no-cors' });
     const cache = await caches.open(cacheName);
     await cache.put(url, response.clone());

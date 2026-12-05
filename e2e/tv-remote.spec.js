@@ -186,7 +186,12 @@ test.describe('TV remote control', () => {
     await expect(page.locator('#barCitySelect')).toHaveValue('القاهرة|EG');
     await expect(page.locator('#prayerBarLocation')).toContainText('القاهرة', { timeout: 15000 });
     // Remote focus must stay inside the bar (no leak to #readerSideTools siblings).
-    await page.locator('#collapseBarBtn').evaluate((el) => el.focus());
+    // The prayer bar can reclaim focus while its location update settles (the
+    // same race focusForOk already handles for the settings panel), so wait
+    // until the collapse button really owns focus before driving the arrows —
+    // otherwise the first ArrowDown can land before focus moved and the whole
+    // loop walks the wrong subtree (webkit flake).
+    await focusForOk(page, '#collapseBarBtn', 'collapseBarBtn');
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('ArrowDown');
     }

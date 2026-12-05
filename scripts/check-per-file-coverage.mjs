@@ -33,8 +33,16 @@ const THRESHOLD = Number(process.env.COVERAGE_PER_FILE_THRESHOLD || 65);
 /** Re-export shims: covered by testing what they re-export, not themselves. */
 const BARREL_FILES = ['src/state.ts', 'src/templates/index.ts', 'src/templates-panels.ts'];
 
-/** Data-only re-exports: no executable statements for the instrumenter to see. */
-const DATA_ONLY_FILES = ['src/surahs-data.ts'];
+/**
+ * Data-only re-exports: no executable statements for the instrumenter to see.
+ *
+ * `src/surahs-data.ts` re-exports surahSecretData imported from
+ * `src/data/surah-secrets.json`; `src/adhkar-data.ts` re-exports adhkarData
+ * imported from `src/data/adhkar.json`. The two JSON modules themselves are
+ * instrumented as 0-statement files by the v8 provider, so both the TS wrapper
+ * and the JSON it re-exports must be on this list.
+ */
+const DATA_ONLY_FILES = ['src/surahs-data.ts', 'src/data/adhkar.json', 'src/data/surah-secrets.json'];
 
 /** Normalise a coverage-summary key (absolute path) to a repo-relative src path. */
 function toSrcPath(key) {
