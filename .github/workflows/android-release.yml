@@ -8,9 +8,15 @@ name: Android Release
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach the APK/AAB to (e.g. v3.1.30). Empty = artifacts only, no upload.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-release
@@ -73,3 +79,37 @@ jobs:
         with:
           name: quranapp-release-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Attach APK + AAB to the GitHub Release (optional)
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          APK="quran-app-${TAG}-release.apk"
+          AAB="quran-app-${TAG}-release.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$AAB"
+          # --clobber replaces assets when re-running a release (a previous run
+          # may have already uploaded them), keeping the pair consistent.
+          gh release upload "$TAG" "$APK" "$AAB" --clobber
+          echo "✅ attached $APK + $AAB to $TAG"
+
+      - name: Verify the published download link (optional)
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/quran-app-${TAG}-release.apk"
+          # gh's API token cannot fetch the unauthenticated download URL, and
+          # anonymous asset downloads answer 302 (which curl -f treats as
+          # failure), so follow redirects and require the final 200.
+          code=$(curl -sL -o /dev/null -w '%{http_code}' "$URL")
+          if [ "$code" != "200" ]; then
+            echo "::error::APK download link answered $code (expected 200): $URL"
+            exit 1
+          fi
+          echo "✅ download link verified: $URL"
