@@ -75,7 +75,8 @@
     "glob": "^14.0.6",
     "rimraf": {
       "glob": "^14.0.6"
-    }
+    },
+    "tar": "^8.0.2"
   },
   "sideEffects": false,
   "repository": {
@@ -87,7 +88,7 @@
   },
   "homepage": "https://bahaback-hub.github.io/quran-app/",
   "devDependencies": {
-    "@capacitor/android": "8.6.2",
+    "@capacitor/android": "8.6.3",
     "@capacitor/cli": "8.6.3",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
