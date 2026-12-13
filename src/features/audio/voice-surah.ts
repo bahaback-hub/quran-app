@@ -83,7 +83,7 @@ interface SpeechRecognitionConstructor {
  * token overlap / fuzzy) as the canonical names, so "سورة ياسين" and "open
  * Yaseen" both resolve to 36.
  */
-export const SPOKEN_ALIASES: Readonly<Record<number, readonly string[]>> = {
+const SPOKEN_ALIASES: Readonly<Record<number, readonly string[]>> = {
   36: ['ياسين', 'yaseen', 'yasin', 'yasien'], // يس
   38: ['صاد', 'sad', 'saad'], // ص
   50: ['قاف', 'qaf', 'qaaf'], // ق
