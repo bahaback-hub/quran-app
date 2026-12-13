@@ -27,6 +27,7 @@ export default {
   hifz_room_step_repeat: 'Tetapkan ulangan',
   hifz_room_step_start: 'Mula',
   hifz_room_surah: 'Surah',
+  hifz_room_voice_surah: 'Carian suara surah',
   hifz_room_surah_search_placeholder: 'Taip nama surah untuk mencari',
   hifz_room_from_ayah: 'Dari ayat',
   hifz_room_to_ayah: 'Hingga ayat',

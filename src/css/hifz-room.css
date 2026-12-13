@@ -1056,3 +1056,43 @@ body.night-mode .hifz-room-download-status[data-state='ready'] {
   display: block;
   width: 100%;
 }
+
+/* Voice surah pick — same engine as the reader's mic (surah-voice-btn),
+   restyled to sit flush with the Hifz Room's select. Hidden unless a speech
+   API exists on this device (revealed by hifz-room.ts at init). */
+.hifz-room-surah-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.hifz-room-surah-row .hifz-room-voice-btn {
+  flex: 0 0 auto;
+  width: 2.2rem;
+  height: 2.2rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--select-bg);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hifz-room-surah-row .hifz-room-voice-btn:hover {
+  transform: scale(1.08);
+}
+
+.hifz-room-surah-row .hifz-room-voice-btn.listening {
+  color: #dc2626;
+  animation: pulseMic 1s ease-in-out infinite;
+}
+
+.hifz-room-surah-row .hifz-room-voice-btn[hidden] {
+  display: none;
+}

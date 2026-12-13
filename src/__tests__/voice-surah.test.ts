@@ -328,6 +328,73 @@ describe('startVoiceSurahPick on web', () => {
   });
 });
 
+describe('startVoiceSurahPick with an injected target (Hifz Room)', () => {
+  /** Mirror the room's wiring: its own select + mic button, list from state. */
+  function setRoomTarget(): {
+    select: HTMLSelectElement;
+    button: HTMLElement;
+    change: ReturnType<typeof vi.fn>;
+  } {
+    const select = document.createElement('select');
+    for (const s of SURAH_LIST) {
+      const opt = document.createElement('option');
+      opt.value = String(s.number);
+      opt.textContent = s.name;
+      select.appendChild(opt);
+    }
+    const button = document.createElement('button');
+    document.body.append(select, button);
+    const change = vi.fn();
+    select.addEventListener('change', change);
+    return { select, button, change };
+  }
+
+  it('applies the match to the room select, not the reader select', async () => {
+    const { getInstance } = installWebRecognition();
+    const { select, button, change } = setRoomTarget();
+    // Reader's own select stays null — the room target must work without it.
+    (dom as unknown as Record<string, unknown>).surahSelect = null;
+
+    startVoiceSurahPick({ select, button, surahList: SURAH_LIST as never });
+    const instance = getInstance();
+    instance!.onresult?.({ results: { 0: { 0: { transcript: 'الفاتحه' } } } } as never);
+
+    await vi.waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+    expect(select.value).toBe('1');
+    expect(showToast).toHaveBeenCalledWith('voice_surah_selected', 'success');
+    await vi.waitFor(() => expect(voiceState.listening).toBe(false));
+    // The room's mic button is the one that showed the listening state.
+    expect(button.classList.contains('listening')).toBe(false);
+  });
+
+  it('injects the missing option when the room list does not have it yet', async () => {
+    const { getInstance } = installWebRecognition();
+    const { select, button, change } = setRoomTarget();
+    // Room select starts with only surah 1 (list not fully filled yet).
+    select.replaceChildren(...Array.from(select.options).slice(0, 1));
+
+    startVoiceSurahPick({ select, button, surahList: SURAH_LIST as never });
+    const instance = getInstance();
+    instance!.onresult?.({ results: { 0: { 0: { transcript: 'صاد' } } } } as never);
+
+    // صاد is not in the 3-surah list — no option injected, no change fired.
+    expect(change).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('voice_surah_not_found', 'error');
+  });
+
+  it('clears the listening class from the room button after the pick', async () => {
+    const { getInstance } = installWebRecognition();
+    const { select, button } = setRoomTarget();
+
+    startVoiceSurahPick({ select, button, surahList: SURAH_LIST as never });
+    expect(button.classList.contains('listening')).toBe(true);
+    const instance = getInstance();
+    instance!.onend?.();
+
+    await vi.waitFor(() => expect(button.classList.contains('listening')).toBe(false));
+  });
+});
+
 describe('startVoiceSurahPick on Android', () => {
   beforeEach(() => {
     native.platform = 'android';

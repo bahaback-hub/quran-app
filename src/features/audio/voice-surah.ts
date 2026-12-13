@@ -340,16 +340,58 @@ function handleVoiceSurahTranscript(transcript: string | undefined): boolean {
 }
 
 /**
+ * Target the picker at a different surah select + mic button pair.
+ * The Hifz Room reuses the whole engine but applies its match to
+ * #hifzRoomSurah (whose change listener refreshes the ayah selects),
+ * keeping one listening state and one toast vocabulary for both rooms.
+ */
+export interface VoiceSurahPickTarget {
+  select: HTMLSelectElement;
+  button: HTMLElement | null;
+  surahList: SurahInfo[];
+}
+
+/** Handle a recognized phrase for an injected target: match and apply. */
+function handleTargetedTranscript(target: VoiceSurahPickTarget, transcript: string | undefined): boolean {
+  const phrase = transcript?.trim();
+  if (!phrase) {
+    return false;
+  }
+  const match = matchSurahByPhrase(phrase, target.surahList);
+  if (!match) {
+    showToast(__('voice_surah_not_found').replace('{phrase}', phrase.slice(0, 40)), 'error');
+    return false;
+  }
+  target.select.value = String(match.number);
+  if (target.select.value !== String(match.number)) {
+    // Option not present yet (list not filled) — inject it so the change
+    // flow below still lands on the right surah.
+    const option = document.createElement('option');
+    option.value = String(match.number);
+    option.textContent = match.name;
+    target.select.append(option);
+    target.select.value = String(match.number);
+  }
+  target.select.dispatchEvent(new Event('change', { bubbles: true }));
+  showToast(__('voice_surah_selected').replace('{surah}', match.name.replace(/^سُورَةُ\s*/u, '').trim()), 'success');
+  return true;
+}
+
+/** Active injected target (Hifz Room pick); null for the reader's own select. */
+let _activeTarget: VoiceSurahPickTarget | null = null;
+
+/**
  * Start a voice surah pick. Mirrors startVoiceSearch() (search-ui-voice.ts):
  * Web Speech API on web, Capacitor SpeechRecognition on Android, with the
- * same permission/unavailable error surfaces.
+ * same permission/unavailable error surfaces. An optional target redirects the
+ * recognized match onto another select (the Hifz Room's #hifzRoomSurah).
  */
-export function startVoiceSurahPick(): void {
+export function startVoiceSurahPick(target?: VoiceSurahPickTarget): void {
+  _activeTarget = target ?? null;
   if (Capacitor.getPlatform() === 'android') {
     void startNativeVoiceSurahPick();
     return;
   }
-
   const SpeechRecognitionCtor =
     (window as Window & { SpeechRecognition?: SpeechRecognitionConstructor }).SpeechRecognition ||
     (window as Window & { webkitSpeechRecognition?: SpeechRecognitionConstructor }).webkitSpeechRecognition;
@@ -365,11 +407,15 @@ export function startVoiceSurahPick(): void {
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
   setVoiceListening(true);
-  dom.surahVoiceBtn?.classList.add('listening');
+  (target?.button ?? dom.surahVoiceBtn)?.classList.add('listening');
   showToast(__('voice_search_speaking'), 'success');
   recognition.onresult = (e: SpeechRecognitionEvent) => {
     const transcript = e.results[0]![0]!.transcript;
-    handleVoiceSurahTranscript(transcript);
+    if (_activeTarget) {
+      handleTargetedTranscript(_activeTarget, transcript);
+    } else {
+      handleVoiceSurahTranscript(transcript);
+    }
     stopVoiceSurahPick();
   };
   recognition.onerror = (event: Event) => {
@@ -407,7 +453,7 @@ async function startNativeVoiceSurahPick(): Promise<void> {
       return;
     }
     setVoiceListening(true);
-    dom.surahVoiceBtn?.classList.add('listening');
+    (_activeTarget?.button ?? dom.surahVoiceBtn)?.classList.add('listening');
     showToast(__('voice_search_speaking'), 'success');
     const result = await SpeechRecognition.start({
       language: 'ar-SA',
@@ -417,7 +463,10 @@ async function startNativeVoiceSurahPick(): Promise<void> {
       partialResults: false,
     });
     const transcript = result.matches?.[0];
-    if (!handleVoiceSurahTranscript(transcript)) {
+    const handled = _activeTarget
+      ? handleTargetedTranscript(_activeTarget, transcript)
+      : handleVoiceSurahTranscript(transcript);
+    if (!handled) {
       showToast(__('voice_search_not_recognized'), 'error');
     }
   } catch (error) {
@@ -430,7 +479,8 @@ async function startNativeVoiceSurahPick(): Promise<void> {
 
 function stopVoiceSurahPick(): void {
   setVoiceListening(false);
-  dom.surahVoiceBtn?.classList.remove('listening');
+  (_activeTarget?.button ?? dom.surahVoiceBtn)?.classList.remove('listening');
+  _activeTarget = null;
   if (Capacitor.getPlatform() === 'android') {
     void SpeechRecognition.stop().catch(() => {
       /* recognition may already have ended after returning a final match */

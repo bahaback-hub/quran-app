@@ -27,6 +27,7 @@ export default {
   hifz_room_step_repeat: 'دہرائی مقرر کریں',
   hifz_room_step_start: 'شروع کریں',
   hifz_room_surah: 'سورہ',
+  hifz_room_voice_surah: 'سورہ کی صوتی تلاش',
   hifz_room_surah_search_placeholder: 'تلاش کے لیے سورہ کا نام لکھیں',
   hifz_room_from_ayah: 'آیت سے',
   hifz_room_to_ayah: 'آیت تک',

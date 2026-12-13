@@ -9,6 +9,9 @@ import { syncHifzCurtainReveal, attachCurtainDrag, initHifzCurtainHost } from '.
 
 import { fillAyahOptions, getControls, selectSurahFromSearch, syncSurahSearch } from './hifz-room-form.js';
 
+import { isVoiceSurahSupported, startVoiceSurahPick } from './features/audio/voice-surah.js';
+import { state } from './state.js';
+
 import { toLatinDigits } from './i18n.js';
 import {
   getAyahCount,
@@ -175,7 +178,7 @@ export function initHifzRoom(): void {
       <div class="hifz-room-setup-only">
         <p class="hifz-room-lede" data-hifz-key="hifz_room_tagline"></p>
         <ol class="hifz-room-steps" data-hifz-aria-key="hifz_room_steps_label"><li data-hifz-key="hifz_room_step_portion"></li><li data-hifz-key="hifz_room_step_repeat"></li><li data-hifz-key="hifz_room_step_start"></li></ol>
-        <section class="hifz-room-session"><label class="hifz-room-field hifz-room-field-full"><span data-hifz-key="hifz_room_surah"></span><input id="hifzRoomSurahSearch" class="hifz-room-surah-search" type="search" list="hifzRoomSurahOptions" autocomplete="off" spellcheck="false"><datalist id="hifzRoomSurahOptions"></datalist><select id="hifzRoomSurah" class="hifz-room-surah-native"></select></label><div class="hifz-room-range"><label class="hifz-room-field"><span data-hifz-key="hifz_room_from_ayah"></span><select id="hifzRoomFrom"></select></label><label class="hifz-room-field"><span data-hifz-key="hifz_room_to_ayah"></span><select id="hifzRoomTo"></select></label></div></section>
+        <section class="hifz-room-session"><label class="hifz-room-field hifz-room-field-full"><span data-hifz-key="hifz_room_surah"></span><div class="hifz-room-surah-row"><input id="hifzRoomSurahSearch" class="hifz-room-surah-search" type="search" list="hifzRoomSurahOptions" autocomplete="off" spellcheck="false"><button class="hifz-room-voice-btn" id="hifzRoomVoiceBtn" type="button" data-hifz-aria-key="hifz_room_voice_surah" hidden>🎤</button></div><datalist id="hifzRoomSurahOptions"></datalist><select id="hifzRoomSurah" class="hifz-room-surah-native"></select></label><div class="hifz-room-range"><label class="hifz-room-field"><span data-hifz-key="hifz_room_from_ayah"></span><select id="hifzRoomFrom"></select></label><label class="hifz-room-field"><span data-hifz-key="hifz_room_to_ayah"></span><select id="hifzRoomTo"></select></label></div></section>
         <section class="hifz-room-repeat" aria-labelledby="hifzRoomRepeatTitle"><p id="hifzRoomRepeatTitle" class="hifz-room-card-label" data-hifz-key="hifz_room_repeat"></p><div class="hifz-room-repeat-options" role="group"><button type="button" data-hifz-repeat="3">3×</button><label class="hifz-room-custom-repeat"><span data-hifz-key="hifz_room_custom_repeat"></span><input id="hifzRoomCustomRepeat" type="number" min="1" max="100" step="1" inputmode="numeric"></label><button type="button" data-hifz-repeat="15">15×</button></div></section>
         <p class="hifz-room-summary" id="hifzRoomSummary"></p><button class="hifz-room-resume" id="hifzRoomResume" type="button" hidden></button><button class="hifz-room-start" id="hifzRoomStart" type="button" data-hifz-key="hifz_room_start"></button><button class="hifz-room-download" id="hifzRoomDownload" type="button" data-hifz-key="hifz_room_download"></button><p class="hifz-room-download-status" id="hifzRoomDownloadStatus" aria-live="polite"></p><button class="hifz-room-return" id="hifzRoomReturn" type="button" data-hifz-key="hifz_room_return_reader"></button><p class="hifz-room-status" id="hifzRoomStatus" aria-live="polite"></p>
         <section class="hifz-room-review" aria-labelledby="hifzRoomReviewTitle"><span class="hifz-room-review-mark" aria-hidden="true"></span><div><p id="hifzRoomReviewTitle" data-hifz-key="hifz_room_review"></p><div class="hifz-room-choice-row hifz-room-review-choices" role="group"><button type="button" data-hifz-review="today" data-hifz-key="hifz_room_review_today"></button><button type="button" data-hifz-review="tomorrow" data-hifz-key="hifz_room_review_tomorrow"></button><button type="button" data-hifz-review="later" data-hifz-key="hifz_room_review_later"></button></div><label class="hifz-room-review-time"><span data-hifz-key="hifz_room_review_custom"></span><input id="hifzRoomReviewAt" type="datetime-local"></label></div></section>
@@ -289,6 +292,20 @@ export function initHifzRoom(): void {
   room
     .querySelector<HTMLInputElement>('#hifzRoomSurahSearch')
     ?.addEventListener('change', () => selectSurahFromSearch(room));
+  // Voice surah pick in the Hifz Room: same engine as the reader's mic, but
+  // the match lands on #hifzRoomSurah, whose change listener refreshes the
+  // ayah selects/summary — the user never re-types a surah name mid-session.
+  const hifzVoiceBtn = room.querySelector<HTMLButtonElement>('#hifzRoomVoiceBtn');
+  if (hifzVoiceBtn && isVoiceSurahSupported()) {
+    hifzVoiceBtn.hidden = false;
+    hifzVoiceBtn.addEventListener('click', () => {
+      const surahSelect = room.querySelector<HTMLSelectElement>('#hifzRoomSurah');
+      if (!surahSelect) {
+        return;
+      }
+      startVoiceSurahPick({ select: surahSelect, button: hifzVoiceBtn, surahList: state.surahList });
+    });
+  }
   room.querySelectorAll<HTMLSelectElement>('#hifzRoomFrom, #hifzRoomTo').forEach((select) =>
     select.addEventListener('change', () => {
       updateSummary(room);
