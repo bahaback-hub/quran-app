@@ -149,6 +149,11 @@ function levenshtein(a: string, b: string): number {
  * Exported for unit tests.
  */
 export function matchSurahByPhrase(phrase: string, surahList: SurahInfo[]): SurahInfo | null {
+  // A bare single-letter surah name (ص، ق) is only trusted when the speaker
+  // actually said "سورة" first — a lone "ص" out of context would otherwise
+  // hijack every short phrase. ASR frequently returns the bare letter even
+  // when the user said "سورة صاد", because stripHonorifics removes سورة.
+  const hadHonorific = /س\s*و\s*ر\s*[ةه]|سور|surah?|sura/i.test(phrase);
   const cleaned = stripHonorifics(phrase).trim();
   if (!cleaned || surahList.length === 0) {
     return null;
@@ -157,7 +162,21 @@ export function matchSurahByPhrase(phrase: string, surahList: SurahInfo[]): Sura
   if (!hay) {
     return null;
   }
-  const tokens = hay.split(' ').filter((t) => t.length > 1);
+  const tokensAll = hay.split(' ');
+  const tokens = tokensAll.filter((t) => t.length > 1);
+  // Remaining single-character tokens (ASR for a bare letter name).
+  const singleLetters = new Set(tokensAll.filter((t) => t.length === 1));
+
+  // Single-letter canonical names (يس normalizes to يس... after tashkeel
+  // stripping, ص/ق stay single letters): match when spoken as that letter.
+  if ((hadHonorific || singleLetters.size > 0) && singleLetters.size > 0) {
+    for (const s of surahList) {
+      const nameAr = normalizeExactText(s.name.replace(/^سُورَةُ\s*/u, '').trim());
+      if (nameAr.length === 1 && singleLetters.has(nameAr)) {
+        return s;
+      }
+    }
+  }
 
   let best: { surah: SurahInfo; score: number } | null = null;
   let exactContainment: SurahInfo | null = null;

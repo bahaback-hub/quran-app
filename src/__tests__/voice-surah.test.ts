@@ -146,6 +146,24 @@ describe('matchSurahByPhrase', () => {
     ).toBe(112);
   });
 
+  it('matches the bare letter the ASR often returns for letter surahs (سورة ص → ص)', () => {
+    // ASR frequently strips "صاد" down to the bare letter "ص" once we remove
+    // the سورة honorific; the canonical name ص is a single letter and the
+    // honorific requirement is satisfied by the phrase itself.
+    const letters = [
+      { number: 36, name: 'سُورَةُ يٰسٓ', englishName: 'Yaseen', numberOfAyahs: 83 },
+      { number: 38, name: 'سُورَةُ صٓ', englishName: 'Saad', numberOfAyahs: 88 },
+      { number: 50, name: 'سُورَةُ قٓ', englishName: 'Qaaf', numberOfAyahs: 45 },
+    ];
+    expect(matchSurahByPhrase('سورة ص', letters)?.number).toBe(38);
+    expect(matchSurahByPhrase('سورة ق', letters)?.number).toBe(50);
+    // Bare letter without the honorific still matches (a single-letter token
+    // surviving normalization is a clear intent to name that letter surah).
+    expect(matchSurahByPhrase('ص', letters)?.number).toBe(38);
+    // But a lone letter inside a longer unrelated phrase must NOT hijack it.
+    expect(matchSurahByPhrase('الحمد لله رب العالمين', letters)).toBeNull();
+  });
+
   it('returns null for an unrelated phrase and for empty input', () => {
     expect(matchSurahByPhrase('أريد قهوة', SURAH_LIST)).toBeNull();
     expect(matchSurahByPhrase('', SURAH_LIST)).toBeNull();

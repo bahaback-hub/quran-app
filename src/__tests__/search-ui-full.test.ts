@@ -15,8 +15,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 // ─── Mock all dependencies ─────────────────────────────────────
 
 const { mockSearchLoadSurah, mockSearchHighlight } = vi.hoisted(() => ({
-  mockSearchLoadSurah: vi.fn(),
+  mockSearchLoadSurah: vi.fn(() => Promise.resolve()),
   mockSearchHighlight: vi.fn(),
+}));
+
+vi.mock('../features/audio/voice-surah.js', () => ({
+  matchSurahByPhrase: vi.fn(() => null),
 }));
 
 vi.mock('../state.js', () => ({
@@ -161,6 +165,7 @@ import {
 } from '../internal-state.js';
 import { copyToClipboard } from '../utils.js';
 import { loadSurah, highlightCurrentAyah } from '../app.js';
+import { matchSurahByPhrase } from '../features/audio/voice-surah.js';
 import { playCurrentAyah } from '../features/audio/audio.js';
 
 // ═══════════════════════════════════════════════════════════════
@@ -250,6 +255,41 @@ describe('performExactSearch', () => {
     vi.mocked(performSearch).mockReturnValue([]);
     performExactSearch('xyz');
     expect(el.innerHTML).toContain('search-empty');
+  });
+
+  it('should jump to the surah when a no-match query fuzzy-matches a surah name (صاد → ص)', async () => {
+    const el = document.createElement('div');
+    (dom as unknown as Record<string, unknown>).searchResults = el;
+    (state as unknown as Record<string, unknown>).surahList = [
+      { number: 38, name: 'سُورَةُ صٓ', englishName: 'Saad', numberOfAyahs: 88 },
+    ];
+    vi.mocked(performSearch).mockReturnValue([]);
+    vi.mocked(matchSurahByPhrase).mockReturnValue({
+      number: 38,
+      name: 'سُورَةُ صٓ',
+      englishName: 'Saad',
+      numberOfAyahs: 88,
+    });
+    performExactSearch('صاد');
+    await vi.waitFor(() => {
+      expect(mockSearchLoadSurah).toHaveBeenCalledWith(38);
+    });
+    expect(mockSearchHighlight).toHaveBeenCalled();
+    expect(el.style.display).toBe('none');
+  });
+
+  it('should render empty results (not jump) when the query matches no surah either', async () => {
+    const el = document.createElement('div');
+    (dom as unknown as Record<string, unknown>).searchResults = el;
+    vi.mocked(performSearch).mockReturnValue([]);
+    vi.mocked(matchSurahByPhrase).mockReturnValue(null);
+    performExactSearch('كلمةعديمة');
+    // Synchronous empty-state render stays visible; no jump happens.
+    expect(el.innerHTML).toContain('search-empty');
+    await vi.waitFor(() => {
+      expect(mockSearchLoadSurah).not.toHaveBeenCalled();
+    });
+    expect(el.style.display).toBe('block');
   });
 
   it('should render match cards when results found', () => {

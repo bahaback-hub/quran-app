@@ -98,6 +98,26 @@ export function performExactSearch(query: string): void {
   }
   addToSearchHistory(query.trim());
   const matches = performSearch(query);
+  if (!matches.length) {
+    // Preserve the synchronous empty-state render, then check asynchronously
+    // (voice-surah is a lazy chunk) whether the query is actually a spoken
+    // surah name — "صاد" is not a word in any ayah, but it IS how people
+    // say surah ص. A hit jumps straight to that surah.
+    setAllSearchMatches([]);
+    setSearchResultsPage(1);
+    renderSearchResults([], query, false);
+    void import('../audio/voice-surah.js').then(({ matchSurahByPhrase }) => {
+      const hit = matchSurahByPhrase(query, state.surahList);
+      if (hit) {
+        showToast(__('voice_surah_selected').replace('{surah}', hit.name.replace(/^سُورَةُ\s*/u, '').trim()), 'success');
+        if (dom.searchResults) {
+          dom.searchResults.style.display = 'none';
+        }
+        void loadSurah(hit.number).then(() => highlightCurrentAyah());
+      }
+    });
+    return;
+  }
   setAllSearchMatches(matches);
   setSearchResultsPage(1);
   renderSearchResults(matches.slice(0, SEARCH_PAGE_SIZE), query, matches.length > SEARCH_PAGE_SIZE);
