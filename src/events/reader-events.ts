@@ -191,6 +191,9 @@ export function bindSearchEvents(): void {
   dom.voiceSearchBtn?.addEventListener('click', () => {
     void prepareSearchUi().then(({ startVoiceSearch }) => startVoiceSearch());
   });
+  dom.surahVoiceBtn?.addEventListener('click', () => {
+    void import('../features/audio/voice-surah.js').then(({ startVoiceSurahPick }) => startVoiceSurahPick());
+  });
   dom.installBtn?.addEventListener('click', () => {
     if (typeof (window as Window & { installPWA?: () => void }).installPWA === 'function') {
       (window as Window & { installPWA: () => void }).installPWA();

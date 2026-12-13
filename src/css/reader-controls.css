@@ -25,6 +25,35 @@
   flex: 1.25 1 360px;
   min-width: 300px;
 }
+/* Voice surah pick button — ships hidden, revealed by app.ts when a speech
+   API exists on this device. Sits flush with the surah select it serves. */
+.surah-reciter-group .surah-voice-btn {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  background: var(--select-bg);
+  color: var(--text-primary);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.surah-reciter-group .surah-voice-btn:hover {
+  transform: scale(1.08);
+}
+.surah-reciter-group .surah-voice-btn.listening {
+  color: #dc2626;
+  animation: pulseMic 1s ease-in-out infinite;
+}
+.surah-reciter-group .surah-voice-btn[hidden] {
+  display: none;
+}
 .surah-reciter-group #reciterSelect {
   flex: 1 1 250px;
   min-width: 220px;

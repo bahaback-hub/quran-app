@@ -546,6 +546,20 @@
       "anchor": "// Storage blocked or malformed: keep the launcher visible and the default theme.",
       "kind": "catch-empty-block",
       "reason": "pre-paint guard: if storage throws, the launcher must stay visible with the default theme; there is no error surface before the first frame"
+    },
+    {
+      "file": "src/features/audio/voice-surah.ts",
+      "fn": "stopVoiceSurahPick",
+      "anchor": "/* recognition may already have ended after returning a final match */",
+      "kind": "catch-empty-block",
+      "reason": "SpeechRecognition.stop() may fail when recognition already ended after a final match (mirrors stopVoiceSearch)"
+    },
+    {
+      "file": "src/features/audio/voice-surah.ts",
+      "fn": "stopVoiceSurahPick",
+      "anchor": "/* noop */",
+      "kind": "catch-empty-block",
+      "reason": "stop() cleanup is an idle noop (mirrors stopVoiceSearch)"
     }
   ]
 }

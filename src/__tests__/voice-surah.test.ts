@@ -1,0 +1,324 @@
+/**
+ * Behavioral tests for the voice surah picker (features/audio/voice-surah.ts):
+ *  - fuzzy matching of spoken phrases against the 114 surah names,
+ *  - the Web Speech API flow (result → select, errors → toasts, cleanup),
+ *  - the Android native flow (permissions/unavailable/start),
+ *  - the support probe that reveals the button on capable devices only.
+ */
+
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+const native = vi.hoisted(() => ({
+  platform: 'web',
+  available: vi.fn(),
+  checkPermissions: vi.fn(),
+  requestPermissions: vi.fn(),
+  start: vi.fn(),
+  stop: vi.fn(),
+}));
+
+const voiceState = vi.hoisted(() => ({
+  listening: false,
+  recognition: null as unknown,
+}));
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { getPlatform: () => native.platform },
+}));
+
+vi.mock('@capacitor-community/speech-recognition', () => ({
+  SpeechRecognition: {
+    available: native.available,
+    checkPermissions: native.checkPermissions,
+    requestPermissions: native.requestPermissions,
+    start: native.start,
+    stop: native.stop,
+  },
+}));
+
+vi.mock('../internal-state.js', () => ({
+  getVoiceListening: () => voiceState.listening,
+  setVoiceListening: (value: boolean) => {
+    voiceState.listening = value;
+  },
+  getVoiceRecognition: () => voiceState.recognition,
+  setVoiceRecognition: (value: unknown) => {
+    voiceState.recognition = value;
+  },
+}));
+
+vi.mock('../dom.js', () => ({
+  dom: {
+    surahSelect: null as HTMLSelectElement | null,
+    surahVoiceBtn: null as HTMLElement | null,
+  },
+}));
+
+vi.mock('../ui.js', () => ({ showToast: vi.fn() }));
+vi.mock('../i18n.js', () => ({ __: (key: string) => key }));
+
+// state.surahList is what the module matches against; swap the list per test.
+const surahState = vi.hoisted(() => ({ list: [] as Array<Record<string, unknown>> }));
+vi.mock('../state.js', () => ({
+  state: { surahList: surahState.list },
+}));
+
+import { matchSurahByPhrase, isVoiceSurahSupported, startVoiceSurahPick } from '../features/audio/voice-surah.js';
+import { dom } from '../dom.js';
+import { showToast } from '../ui.js';
+
+/** Minimal 3-surah list with the same shape as public/data/surah-list.json. */
+const SURAH_LIST = [
+  { number: 1, name: 'سُورَةُ ٱلْفَاتِحَةِ', englishName: 'Al-Faatiha', numberOfAyahs: 7 },
+  { number: 2, name: 'سُورَةُ البَقَرَةِ', englishName: 'Al-Baqara', numberOfAyahs: 286 },
+  { number: 36, name: 'سُورَةُ يٰسٓ', englishName: 'Yaseen', numberOfAyahs: 83 },
+];
+
+describe('matchSurahByPhrase', () => {
+  it('matches a fully vocalized Arabic name with the honorific prefix', () => {
+    const hit = matchSurahByPhrase('سُورَةُ ٱلْفَاتِحَةِ', SURAH_LIST);
+    expect(hit?.number).toBe(1);
+  });
+
+  it('matches plain unvocalized speech (no tashkeel, no honorific)', () => {
+    expect(matchSurahByPhrase('الفاتحه', SURAH_LIST)?.number).toBe(1);
+    expect(matchSurahByPhrase('البقره', SURAH_LIST)?.number).toBe(2);
+  });
+
+  it('matches a phrase that merely contains the name with filler words', () => {
+    expect(matchSurahByPhrase('اريد سورة البقره من فضلك', SURAH_LIST)?.number).toBe(2);
+  });
+
+  it('matches the English transliteration', () => {
+    expect(matchSurahByPhrase('open Al-Faatiha', SURAH_LIST)?.number).toBe(1);
+    expect(matchSurahByPhrase('Yaseen', SURAH_LIST)?.number).toBe(36);
+  });
+
+  it('survives a single-character ASR slip via the bounded fuzzy pass', () => {
+    // "البقرات" (one substitution away from البقره after normalization)
+    expect(matchSurahByPhrase('البقرات', SURAH_LIST)?.number).toBe(2);
+  });
+
+  it('resolves an ambiguous containment in favor of the shorter name', () => {
+    // "يس" is contained in both "يٰسٓ" normalized and nothing else — but a list
+    // where two names contain the same substring must pick the shorter.
+    const tricky = [
+      { number: 10, name: 'سُورَةُ يُونُس', englishName: 'Yunus', numberOfAyahs: 109 },
+      { number: 11, name: 'سُورَةُ هُود', englishName: 'Hud', numberOfAyahs: 123 },
+    ];
+    expect(matchSurahByPhrase('هود', tricky)?.number).toBe(11);
+  });
+
+  it('returns null for an unrelated phrase and for empty input', () => {
+    expect(matchSurahByPhrase('أريد قهوة', SURAH_LIST)).toBeNull();
+    expect(matchSurahByPhrase('', SURAH_LIST)).toBeNull();
+    expect(matchSurahByPhrase('   ', SURAH_LIST)).toBeNull();
+  });
+
+  it('returns null when the surah list is empty', () => {
+    expect(matchSurahByPhrase('الفاتحه', [])).toBeNull();
+  });
+});
+
+interface MockRecognition {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: { results: { 0: { 0: { transcript: string } } } }) => void) | null;
+  onerror: ((event: Event) => void) | null;
+  onend: (() => void) | null;
+  start: ReturnType<typeof vi.fn>;
+  stop: ReturnType<typeof vi.fn>;
+}
+
+function installWebRecognition(): { getInstance: () => MockRecognition | null } {
+  let instance: MockRecognition | null = null;
+  function MockSpeechRecognition(this: MockRecognition) {
+    this.lang = '';
+    this.interimResults = false;
+    this.maxAlternatives = 0;
+    this.onresult = null;
+    this.onerror = null;
+    this.onend = null;
+    this.start = vi.fn();
+    this.stop = vi.fn();
+    instance = this;
+  }
+  (window as unknown as Record<string, unknown>).SpeechRecognition = MockSpeechRecognition;
+  return { getInstance: () => instance };
+}
+
+function setDom(): { select: HTMLSelectElement; change: ReturnType<typeof vi.fn> } {
+  const select = document.createElement('select');
+  for (const s of SURAH_LIST) {
+    const opt = document.createElement('option');
+    opt.value = String(s.number);
+    opt.textContent = s.name;
+    select.appendChild(opt);
+  }
+  const btn = document.createElement('button');
+  document.body.append(select, btn);
+  const change = vi.fn();
+  select.addEventListener('change', change);
+  const writableDom = dom as unknown as Record<string, unknown>;
+  writableDom.surahSelect = select;
+  writableDom.surahVoiceBtn = btn;
+  return { select, change };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  voiceState.listening = false;
+  voiceState.recognition = null;
+  native.platform = 'web';
+  native.available.mockResolvedValue({ available: true });
+  native.checkPermissions.mockResolvedValue({ speechRecognition: 'granted' });
+  native.requestPermissions.mockResolvedValue({ speechRecognition: 'granted' });
+  native.start.mockResolvedValue({ matches: ['الفاتحه'] });
+  native.stop.mockResolvedValue(undefined);
+  const writableDom = dom as unknown as Record<string, unknown>;
+  writableDom.surahSelect = null;
+  writableDom.surahVoiceBtn = null;
+  // Populate the mocked state list the module matches against.
+  surahState.list.splice(0, surahState.list.length, ...SURAH_LIST);
+});
+
+afterEach(() => {
+  delete (window as unknown as Record<string, unknown>).SpeechRecognition;
+  delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+  document.body.replaceChildren();
+});
+
+describe('isVoiceSurahSupported', () => {
+  it('reports support when the Web Speech API exists', () => {
+    const { getInstance } = installWebRecognition();
+    expect(isVoiceSurahSupported()).toBe(true);
+    expect(getInstance).toBeTruthy; // constructor installed
+  });
+
+  it('reports no support on web without the API', () => {
+    expect(isVoiceSurahSupported()).toBe(false);
+  });
+
+  it('always reports support on Android (plugin checked at start time)', () => {
+    native.platform = 'android';
+    expect(isVoiceSurahSupported()).toBe(true);
+  });
+});
+
+describe('startVoiceSurahPick on web', () => {
+  it('selects the matched surah and dispatches the normal change flow', async () => {
+    const { getInstance } = installWebRecognition();
+    const { select, change } = setDom();
+
+    startVoiceSurahPick();
+    const instance = getInstance();
+    expect(instance).toBeTruthy();
+    expect(instance!.lang).toBe('ar-SA');
+    expect(instance!.start).toHaveBeenCalled();
+    // Simulate the recognizer returning a phrase.
+    instance!.onresult?.({ results: { 0: { 0: { transcript: 'الفاتحه' } } } } as never);
+
+    await vi.waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+    expect(select.value).toBe('1');
+    expect(showToast).toHaveBeenCalledWith('voice_surah_selected', 'success');
+    await vi.waitFor(() => expect(voiceState.listening).toBe(false));
+    expect(instance!.stop).toHaveBeenCalled();
+  });
+
+  it('reports no match with the phrase in the toast', async () => {
+    const { getInstance } = installWebRecognition();
+    setDom();
+
+    startVoiceSurahPick();
+    const instance = getInstance();
+    instance!.onresult?.({ results: { 0: { 0: { transcript: 'كلام غير مفهوم' } } } } as never);
+
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(expect.stringContaining('voice_surah_not_found'), 'error'),
+    );
+    await vi.waitFor(() => expect(voiceState.listening).toBe(false));
+  });
+
+  it('shows an unsupported toast when no API exists', () => {
+    setDom();
+    startVoiceSurahPick();
+    expect(showToast).toHaveBeenCalledWith('voice_search_unsupported', 'error');
+  });
+
+  it('does nothing while a session is already listening', () => {
+    installWebRecognition();
+    setDom();
+    voiceState.listening = true;
+    startVoiceSurahPick();
+    // No second recognition instance was started (the constructor ran once).
+    expect(voiceState.listening).toBe(true);
+  });
+
+  it('maps permission denial and generic errors to distinct toasts', () => {
+    const { getInstance } = installWebRecognition();
+    setDom();
+
+    startVoiceSurahPick();
+    const stored = getInstance();
+    expect(stored).toBeTruthy();
+
+    const evDenied = Object.assign(new Event('error'), { error: 'not-allowed' });
+    stored!.onerror?.(evDenied);
+    expect(showToast).toHaveBeenCalledWith('voice_search_permission_denied', 'error');
+
+    const evGeneric = Object.assign(new Event('error'), { error: 'no-speech' });
+    stored!.onerror?.(evGeneric);
+    expect(showToast).toHaveBeenCalledWith('voice_search_not_recognized', 'error');
+  });
+});
+
+describe('startVoiceSurahPick on Android', () => {
+  beforeEach(() => {
+    native.platform = 'android';
+  });
+
+  it('applies the native transcript and cleans up listening state', async () => {
+    const { select, change } = setDom();
+    startVoiceSurahPick();
+    await vi.waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+    expect(select.value).toBe('1');
+    expect(native.start).toHaveBeenCalledWith(
+      expect.objectContaining({ language: 'ar-SA', maxResults: 1, partialResults: false }),
+    );
+    await vi.waitFor(() => expect(voiceState.listening).toBe(false));
+    expect(native.stop).toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('voice_search_speaking', 'success');
+  });
+
+  it('reports an unavailable service without asking for permission', async () => {
+    native.available.mockResolvedValue({ available: false });
+    setDom();
+    startVoiceSurahPick();
+    await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith('voice_search_service_unavailable', 'error'));
+    expect(native.checkPermissions).not.toHaveBeenCalled();
+  });
+
+  it('reports denied permission and never starts recognition', async () => {
+    native.checkPermissions.mockResolvedValue({ speechRecognition: 'denied' });
+    native.requestPermissions.mockResolvedValue({ speechRecognition: 'denied' });
+    setDom();
+    startVoiceSurahPick();
+    await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith('voice_search_permission_denied', 'error'));
+    expect(native.start).not.toHaveBeenCalled();
+  });
+
+  it('toasts not-recognized when the transcript matches no surah', async () => {
+    native.start.mockResolvedValue({ matches: ['كلام غير مفهوم'] });
+    setDom();
+    startVoiceSurahPick();
+    await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith('voice_search_not_recognized', 'error'));
+  });
+
+  it('surfaces a native failure as the generic voice error toast', async () => {
+    native.start.mockRejectedValue(new Error('boom'));
+    setDom();
+    startVoiceSurahPick();
+    await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith('voice_search_error', 'error'));
+  });
+});

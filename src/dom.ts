@@ -114,6 +114,7 @@ export interface DomMap {
   mushafSurahOverlayList: HTMLElement | null;
   pageSlider: HTMLInputElement | null;
   voiceSearchBtn: HTMLElement | null;
+  surahVoiceBtn: HTMLElement | null;
   kbdToggleBtn: HTMLElement | null;
   langSelect: HTMLSelectElement | null;
   translationSelect: HTMLSelectElement | null;
@@ -318,6 +319,7 @@ const DOM_IDS: (keyof DomMap)[] = [
   'mushafSurahOverlayList',
   'pageSlider',
   'voiceSearchBtn',
+  'surahVoiceBtn',
   'kbdToggleBtn',
   'langSelect',
   'translationSelect',

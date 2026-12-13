@@ -123,6 +123,15 @@ export async function initApp(): Promise<void> {
   // cannot overwrite a reader's text.
   refreshHomeGrid();
 
+  // Voice surah picking needs both a speech API and a populated surah list;
+  // the button ships hidden and is revealed only when both hold, so browsers
+  // without support (Firefox desktop, older Safari) never show a dead control.
+  void import('./features/audio/voice-surah.js').then(({ isVoiceSurahSupported }) => {
+    if (isVoiceSurahSupported() && dom.surahVoiceBtn) {
+      dom.surahVoiceBtn.hidden = false;
+    }
+  });
+
   // Keep search ready when offline, where an on-demand fetch may not be
   // possible. Connected readers load the index only when opening search.
   if (!navigator.onLine) {
