@@ -15,7 +15,10 @@
  *      phrase (handles word-order and filler words),
  *   3. bounded Levenshtein on the closest token pair (handles ASR slips like
  *      البقره/البقرات). The first strategy that produces exactly one match
- *   wins; ties are resolved by shortest name (least ambiguous).
+ *      wins; ties are resolved by shortest name (least ambiguous).
+ *   4. spoken aliases — the famous variants people actually say (ياسين for
+ *      يس, صاد for ص, قاف for ق, الدهر, براءة, التوحيد) run through the
+ *      exact same three passes as the canonical name.
  */
 import { Capacitor } from '@capacitor/core';
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
@@ -66,6 +69,31 @@ interface SpeechRecognitionConstructor {
 }
 
 /* ===================== PHRASE → SURAH MATCHING ===================== */
+
+/**
+ * Famous spoken variants for surahs people name differently than the mushaf:
+ *  - the letter surahs (يس، ص، ق) are always SPOKEN as their letter names
+ *    (ياسين، صاد، قاف) — and after normalization the canonical names are 1-2
+ *    letters, below every matcher's minimum length, so they can never match;
+ *  - widely known alternate names attested in tafsir (براءة for التوبة، الدهر
+ *    للإنسان، التوحيد للإخلاص، فاتحة الكتاب وأم القرآن للفاتحة);
+ *  - Latin pronunciations of those names, for the English-transliteration
+ *    pass (canonical "Al-Ikhlaas" never matches a spoken "ikhlas").
+ * Aliases run through the exact same matching passes (containment / prefix /
+ * token overlap / fuzzy) as the canonical names, so "سورة ياسين" and "open
+ * Yaseen" both resolve to 36.
+ */
+export const SPOKEN_ALIASES: Readonly<Record<number, readonly string[]>> = {
+  36: ['ياسين', 'yaseen', 'yasin', 'yasien'], // يس
+  38: ['صاد', 'sad', 'saad'], // ص
+  50: ['قاف', 'qaf', 'qaaf'], // ق
+  9: ['براءة', 'baraa', 'barat'], // التوبة
+  76: ['الدهر', 'dahr', 'insan'], // الإنسان
+  112: ['التوحيد', 'ikhlas', 'tawhid', 'tawheed'], // الإخلاص
+  78: ['naba'], // النبأ — spoken without the "An-" article
+  1: ['فاتحة الكتاب', 'ام القران'], // الفاتحة
+  17: ['اسراء', 'اسرا'], // الإسراء — ASR hamza/alif slips drop the article
+};
 
 /** Strip the "سورة"/"surah" honorific and numbering filler from a spoken phrase. */
 function stripHonorifics(phrase: string): string {
@@ -142,58 +170,74 @@ export function matchSurahByPhrase(phrase: string, surahList: SurahInfo[]): Sura
       .replace(/['’`-]/g, '')
       .replace(/[^a-z\s]/g, ' ')
       .trim();
-    const nameEnTokens = nameEn.split(/\s+/).filter((t) => t.length > 1);
+    // Spoken aliases (ياسين for يس…) behave exactly like the canonical
+    // name: same passes, same scores, minus one point so the canonical name
+    // wins any tie against its own alias.
+    const aliases = SPOKEN_ALIASES[s.number] ?? [];
+    const namesAr = [nameAr, ...aliases.map((a) => normalizeExactText(a)).filter((a) => a !== nameAr)];
 
     // 1) normalized containment — either the phrase contains the whole name,
     //    or the name is a prefix of a phrase token (ASR loves plural/suffix
     //    slips: "البقرات" starts with البقره — distance 2, prefix 100%).
-    if (nameAr.length >= 2 && hay.includes(nameAr)) {
-      if (exactContainment === null) {
-        exactContainment = s;
-      } else {
-        // Two containment hits: keep the shorter (less ambiguous) name.
-        const cur = normalizeExactText((exactContainment.name || '').replace(/^سُورَةُ\s*/u, ''));
-        if (nameAr.length < cur.length) {
+    for (const [i, nameA] of namesAr.entries()) {
+      const isAlias = i > 0;
+      if (nameA.length >= 2 && hay.includes(nameA)) {
+        if (exactContainment === null) {
           exactContainment = s;
-        }
-      }
-    } else if (nameAr.length >= 3) {
-      const nameTokens = nameAr.split(/\s+/);
-      // ASR slip: a spoken token STARTS WITH the name (البقرات ← البقره)
-      // or the name starts with a spoken token. Arabic ta-marbuta/ha and
-      // final ta/ha endings are equivalent for speech, so compare the
-      // common-prefix share of the shorter token instead of raw startsWith.
-      const prefixHit = nameTokens.every((nt) =>
-        tokens.some((pt) => {
-          const shorter = pt.length < nt.length ? pt : nt;
-          const longer = pt.length < nt.length ? nt : pt;
-          if (shorter.length < 3) {
-            return false;
+        } else if (exactContainment.number !== s.number) {
+          // Two containment hits: keep the shorter (less ambiguous) name.
+          const cur = normalizeExactText((exactContainment.name || '').replace(/^سُورَةُ\s*/u, ''));
+          const mine = isAlias ? nameA : nameAr;
+          if (mine.length < cur.length) {
+            exactContainment = s;
           }
-          const common = [...shorter].findIndex((ch, i) => ch !== longer[i]);
-          const shared = common === -1 ? shorter.length : common;
-          // ≥80% of the shorter token shared counts as a prefix hit
-          // (البقرات/البقره share 5/6 = 83%; a real mismatch shares less).
-          return shared / shorter.length >= 0.8;
-        }),
-      );
-      if (nameTokens.length > 0 && prefixHit) {
-        const score = 4 + nameTokens.length;
-        if (!best || score > best.score) {
-          best = { surah: s, score };
+        }
+      } else if (nameA.length >= 3) {
+        const nameTokens = nameA.split(/\s+/);
+        // ASR slip: a spoken token STARTS WITH the name (البقرات ← البقره)
+        // or the name starts with a spoken token. Arabic ta-marbuta/ha and
+        // final ta/ha endings are equivalent for speech, so compare the
+        // common-prefix share of the shorter token instead of raw startsWith.
+        const prefixHit = nameTokens.every((nt) =>
+          tokens.some((pt) => {
+            const shorter = pt.length < nt.length ? pt : nt;
+            const longer = pt.length < nt.length ? nt : pt;
+            if (shorter.length < 3) {
+              return false;
+            }
+            const common = [...shorter].findIndex((ch, i) => ch !== longer[i]);
+            const shared = common === -1 ? shorter.length : common;
+            // ≥80% of the shorter token shared counts as a prefix hit
+            // (البقرات/البقره share 5/6 = 83%; a real mismatch shares less).
+            return shared / shorter.length >= 0.8;
+          }),
+        );
+        if (nameTokens.length > 0 && prefixHit) {
+          const score = 4 + nameTokens.length - (isAlias ? 1 : 0);
+          if (!best || score > best.score) {
+            best = { surah: s, score };
+          }
         }
       }
     }
 
-    // 2) token overlap + 3) bounded fuzzy on the best token pair
-    let overlap = 0;
-    for (const tok of nameEnTokens) {
-      if (tokens.includes(tok)) {
-        overlap++;
-      }
-    }
-    if (nameEnTokens.length > 0 && overlap === nameEnTokens.length) {
-      const score = 3 + nameEnTokens.length;
+    // 2) token overlap — the full canonical transliteration, or any single
+    //    spoken alias token (each alias alone identifies the surah).
+    const nameEnTokens = nameEn.split(/\s+/).filter((t) => t.length > 1);
+    const aliasEnTokens = aliases
+      .map((a) =>
+        a
+          .toLowerCase()
+          .replace(/['’`-]/g, '')
+          .replace(/[^a-z\s]/g, ' ')
+          .trim(),
+      )
+      .filter((a) => a.length > 1 && !nameEnTokens.includes(a))
+      .flatMap((a) => a.split(/\s+/).filter((t) => t.length > 1));
+    const canonicalHit = nameEnTokens.length > 0 && nameEnTokens.every((tok) => tokens.includes(tok));
+    const aliasHit = aliasEnTokens.some((tok) => tokens.includes(tok));
+    if (canonicalHit || aliasHit) {
+      const score = canonicalHit ? 3 + nameEnTokens.length : 3;
       if (
         !best ||
         score > best.score ||
@@ -205,8 +249,12 @@ export function matchSurahByPhrase(phrase: string, surahList: SurahInfo[]): Sura
     }
 
     // Fuzzy: every name token within Levenshtein ≤1 of some phrase token.
-    if (nameAr.length >= 3) {
-      const nameTokens = nameAr.split(/\s+/);
+    for (const [i, nameA] of namesAr.entries()) {
+      const isAlias = i > 0;
+      if (nameA.length < 3) {
+        continue;
+      }
+      const nameTokens = nameA.split(/\s+/);
       let fuzzyHits = 0;
       for (const nt of nameTokens) {
         const hit = tokens.some((pt) => levenshtein(pt, nt) <= 1);
@@ -215,7 +263,7 @@ export function matchSurahByPhrase(phrase: string, surahList: SurahInfo[]): Sura
         }
       }
       if (nameTokens.length > 0 && fuzzyHits === nameTokens.length) {
-        const score = 2 + fuzzyHits;
+        const score = 2 + fuzzyHits - (isAlias ? 1 : 0);
         if (!best || score > best.score) {
           best = { surah: s, score };
         }

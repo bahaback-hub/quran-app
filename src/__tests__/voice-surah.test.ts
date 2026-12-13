@@ -109,6 +109,42 @@ describe('matchSurahByPhrase', () => {
     expect(matchSurahByPhrase('هود', tricky)?.number).toBe(11);
   });
 
+  it('matches the famous spoken variant for the letter surahs (ياسين/صاد/قاف)', () => {
+    // The canonical names (يس، ص، ق) are 1-2 letters after normalization and
+    // can never fuzzy-match; the spoken variants must resolve instead.
+    expect(matchSurahByPhrase('ياسين', SURAH_LIST)?.number).toBe(36);
+    expect(matchSurahByPhrase('سورة ياسين', SURAH_LIST)?.number).toBe(36);
+    const letters = [
+      { number: 36, name: 'سُورَةُ يٰسٓ', englishName: 'Yaseen', numberOfAyahs: 83 },
+      { number: 38, name: 'سُورَةُ صٓ', englishName: 'Saad', numberOfAyahs: 88 },
+      { number: 50, name: 'سُورَةُ قٓ', englishName: 'Qaaf', numberOfAyahs: 45 },
+    ];
+    expect(matchSurahByPhrase('صاد', letters)?.number).toBe(38);
+    expect(matchSurahByPhrase('قاف', letters)?.number).toBe(50);
+  });
+
+  it('matches widely-known alternate surah names (براءة/الدهر/التوحيد)', () => {
+    const alternates = [
+      { number: 9, name: 'سُورَةُ التَّوۡبَةِ', englishName: 'At-Tawba', numberOfAyahs: 129 },
+      { number: 76, name: 'سُورَةُ الإِنسَانِ', englishName: 'Al-Insaan', numberOfAyahs: 31 },
+      { number: 112, name: 'سُورَةُ الإِخۡلَاصِ', englishName: 'Al-Ikhlaas', numberOfAyahs: 4 },
+    ];
+    expect(matchSurahByPhrase('براءة', alternates)?.number).toBe(9);
+    expect(matchSurahByPhrase('الدهر', alternates)?.number).toBe(76);
+    expect(matchSurahByPhrase('التوحيد', alternates)?.number).toBe(112);
+    // The canonical names still win when actually spoken.
+    expect(matchSurahByPhrase('التوبة', alternates)?.number).toBe(9);
+    expect(matchSurahByPhrase('الإنسان', alternates)?.number).toBe(76);
+  });
+
+  it('matches the English pronunciation of the spoken variants', () => {
+    expect(matchSurahByPhrase('yaseen', SURAH_LIST)?.number).toBe(36);
+    expect(matchSurahByPhrase('open yasin', SURAH_LIST)?.number).toBe(36);
+    expect(matchSurahByPhrase('ikhlas', [
+      { number: 112, name: 'سُورَةُ الإِخۡلَاصِ', englishName: 'Al-Ikhlaas', numberOfAyahs: 4 },
+    ])?.number).toBe(112);
+  });
+
   it('returns null for an unrelated phrase and for empty input', () => {
     expect(matchSurahByPhrase('أريد قهوة', SURAH_LIST)).toBeNull();
     expect(matchSurahByPhrase('', SURAH_LIST)).toBeNull();
