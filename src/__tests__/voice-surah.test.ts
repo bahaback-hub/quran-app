@@ -140,9 +140,10 @@ describe('matchSurahByPhrase', () => {
   it('matches the English pronunciation of the spoken variants', () => {
     expect(matchSurahByPhrase('yaseen', SURAH_LIST)?.number).toBe(36);
     expect(matchSurahByPhrase('open yasin', SURAH_LIST)?.number).toBe(36);
-    expect(matchSurahByPhrase('ikhlas', [
-      { number: 112, name: 'سُورَةُ الإِخۡلَاصِ', englishName: 'Al-Ikhlaas', numberOfAyahs: 4 },
-    ])?.number).toBe(112);
+    expect(
+      matchSurahByPhrase('ikhlas', [{ number: 112, name: 'سُورَةُ الإِخۡلَاصِ', englishName: 'Al-Ikhlaas', numberOfAyahs: 4 }])
+        ?.number,
+    ).toBe(112);
   });
 
   it('returns null for an unrelated phrase and for empty input', () => {
