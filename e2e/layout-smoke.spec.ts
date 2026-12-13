@@ -20,6 +20,9 @@ const IGNORED_CONSOLE = [
   '[workbox-',
   // The preview server has no favicon route; not a layout regression.
   'favicon',
+  // WebKit does not implement the Chromium-only `interactive-widget` viewport
+  // meta key and logs it as an error; the key is progressive enhancement.
+  'interactive-widget',
 ];
 
 test.describe('Layout smoke — clean page across viewports', () => {
