@@ -158,11 +158,8 @@ export function openHifzRoom(restoreReveal = true): void {
   window.setTimeout(() => closeButton?.focus(), 0);
 }
 
-/** Inject and initialize the web-only Hifz Room. Safe to call more than once. */
-export function initHifzRoom(): void {
-  if (document.getElementById(ROOM_ID)) {
-    return;
-  }
+/** Build the room <aside> with its full markup (labels filled later). */
+function buildRoomShell(): HTMLElement {
   const room = document.createElement('aside');
   room.id = ROOM_ID;
   room.className = 'hifz-room hifz-curtain hifz-room--rtl';
@@ -194,6 +191,11 @@ export function initHifzRoom(): void {
       </section>
     </section>`,
   );
+  return room;
+}
+
+/** Create the side toggle, curtain backdrop, and stage (live-region) nodes. */
+function buildRoomFurniture(): { toggle: HTMLButtonElement; backdrop: HTMLElement; stage: HTMLElement } {
   const toggle = document.createElement('button');
   const backdrop = document.createElement('div');
   backdrop.id = 'hifzRoomBackdrop';
@@ -219,6 +221,15 @@ export function initHifzRoom(): void {
     '<svg class="icon reader-side-tool-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7c0-1.7-3.1-3-7-3V18c3.9 0 7 1.3 7 3 0-1.7 3.1-3 7-3V4c-3.9 0-7 1.3-7 3z"/><path d="M12 7v14"/></svg>' +
       '<span data-hifz-toggle-label></span>',
   );
+  return { toggle, backdrop, stage };
+}
+
+/** Mount room + furniture into the DOM (backdrop, stage, then the room). */
+function mountRoom(
+  room: HTMLElement,
+  furniture: { toggle: HTMLButtonElement; backdrop: HTMLElement; stage: HTMLElement },
+): void {
+  const { toggle, backdrop, stage } = furniture;
   document.body.append(backdrop, stage, room);
   const sideTools = document.getElementById('readerSideTools');
   const toggleSlot = document.getElementById('hifzRoomToggleSlot');
@@ -234,6 +245,11 @@ export function initHifzRoom(): void {
   }
   updateDirection(room, toggle);
   refreshForm(room);
+}
+
+/** Wire the close/start/resume/download buttons (setup half of the room). */
+/** Wire the close/start/resume/download buttons (setup half of the room). */
+function attachRoomShellListeners(room: HTMLElement): void {
   const closeButton = room.querySelector<HTMLButtonElement>('#hifzRoomClose');
   closeButton?.setAttribute('aria-label', `${label('close')} ${label('hifz_room')}`);
   closeButton?.addEventListener('click', () => closeHifzRoom(true));
@@ -243,36 +259,118 @@ export function initHifzRoom(): void {
     .querySelector<HTMLButtonElement>('#hifzRoomResume')
     ?.addEventListener('click', () => void resumeHifzSession(room));
   getControls(room)?.download.addEventListener('click', () => void downloadSessionAudio(room));
+}
+
+/** Wire the focused-session controls (play/restart/hide/range/reciter/speed). */
+function attachFocusedListeners(room: HTMLElement): void {
   const focused = getFocusedControls(room);
-  if (focused) {
-    const refreshFocused = () => {
-      const plan = readSessionPlan(room);
-      if (plan && room.classList.contains('hifz-room-focused')) {
-        updateFocusedSession(room, plan);
-      }
-    };
-    focused.play.addEventListener('click', () => {
-      togglePlayPause();
-      window.setTimeout(refreshFocused, 0);
-    });
-    focused.restart.addEventListener('click', () => restartFocusedPortion(room));
-    focused.hideText.addEventListener('click', () => {
-      room.classList.toggle('hifz-room-text-hidden');
-      refreshFocused();
-    });
-    focused.toggleRange.addEventListener('click', () => {
-      room.classList.toggle('hifz-room-show-range');
-      refreshFocused();
-    });
-    focused.end.addEventListener('click', () => leaveFocusedSession(room));
-    focused.download.addEventListener('click', () => void downloadSessionAudio(room));
-    focused.reciter.addEventListener('change', () => void updateFocusedReciter(room));
-    focused.speed.addEventListener('change', () => updateFocusedSpeed(room));
-    const audio = document.getElementById('audioPlayer') as HTMLAudioElement | null;
-    audio?.addEventListener('play', () => window.setTimeout(refreshFocused, 0));
-    audio?.addEventListener('pause', () => window.setTimeout(refreshFocused, 0));
-    audio?.addEventListener('ended', () => window.setTimeout(refreshFocused, 0));
+  if (!focused) {
+    return;
   }
+  const refreshFocused = () => {
+    const plan = readSessionPlan(room);
+    if (plan && room.classList.contains('hifz-room-focused')) {
+      updateFocusedSession(room, plan);
+    }
+  };
+  focused.play.addEventListener('click', () => {
+    togglePlayPause();
+    window.setTimeout(refreshFocused, 0);
+  });
+  focused.restart.addEventListener('click', () => restartFocusedPortion(room));
+  focused.hideText.addEventListener('click', () => {
+    room.classList.toggle('hifz-room-text-hidden');
+    refreshFocused();
+  });
+  focused.toggleRange.addEventListener('click', () => {
+    room.classList.toggle('hifz-room-show-range');
+    refreshFocused();
+  });
+  focused.end.addEventListener('click', () => leaveFocusedSession(room));
+  focused.download.addEventListener('click', () => void downloadSessionAudio(room));
+  focused.reciter.addEventListener('change', () => void updateFocusedReciter(room));
+  focused.speed.addEventListener('change', () => updateFocusedSpeed(room));
+  const audio = document.getElementById('audioPlayer') as HTMLAudioElement | null;
+  audio?.addEventListener('play', () => window.setTimeout(refreshFocused, 0));
+  audio?.addEventListener('pause', () => window.setTimeout(refreshFocused, 0));
+  audio?.addEventListener('ended', () => window.setTimeout(refreshFocused, 0));
+}
+
+/** Wire the shared keyboard/pointer/resize plumbing + language change. */
+function attachGlobalListeners(room: HTMLElement, toggle: HTMLButtonElement): void {
+  const closeButton = room.querySelector<HTMLButtonElement>('#hifzRoomClose');
+  const toggleLabel = toggle.querySelector<HTMLElement>('[data-hifz-toggle-label]');
+  syncHifzCurtainReveal(room);
+  attachCurtainDrag(room, toggle);
+  window.addEventListener('resize', () => syncHifzCurtainReveal(room), { passive: true });
+  document.addEventListener('pointermove', () => showFocusedControls(room), { passive: true });
+  document.addEventListener('pointerdown', () => showFocusedControls(room), { passive: true });
+  document.addEventListener('focusin', () => showFocusedControls(room));
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape' && isHifzRoomOpen()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeHifzRoom(true);
+        return;
+      }
+      showFocusedControls(room);
+      if (
+        event.key.toLowerCase() === 'h' &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !isEditableTarget(event.target)
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (isHifzRoomOpen()) {
+          closeHifzRoom(true);
+        } else {
+          openHifzRoom();
+        }
+      }
+    },
+    true,
+  );
+  window.addEventListener('app:langchange', () => {
+    const plan = readSessionPlan(room) || getDefaultPlan();
+    renderRoomText(room);
+    if (toggleLabel) {
+      toggleLabel.textContent = label('hifz_room');
+    }
+    toggle.setAttribute('title', label('hifz_room'));
+    toggle.setAttribute('aria-label', label('hifz_room'));
+    closeButton?.setAttribute('aria-label', `${label('close')} ${label('hifz_room')}`);
+    updateDirection(room, toggle);
+    refreshForm(room, plan);
+    if (room.classList.contains('hifz-room-focused')) {
+      updateFocusedSession(room, plan);
+    }
+  });
+}
+
+/**
+ * Inject and initialize the web-only Hifz Room. Safe to call more than once.
+ * Coordinates the one-responsibility halves; each is small enough to read
+ * in one screen and can grow features without re-reading the whole init.
+ */
+export function initHifzRoom(): void {
+  if (document.getElementById(ROOM_ID)) {
+    return;
+  }
+  const room = buildRoomShell();
+  const furniture = buildRoomFurniture();
+  mountRoom(room, furniture);
+  attachRoomShellListeners(room);
+  attachFocusedListeners(room);
+  attachPlanFormListeners(room);
+  attachGlobalListeners(room, furniture.toggle);
+}
+
+/** Wire the plan form: surah search/select, voice pick, range, repeat, review. */
+function attachPlanFormListeners(room: HTMLElement): void {
   room.querySelector<HTMLSelectElement>('#hifzRoomSurah')?.addEventListener('change', () => {
     const plan = readPlan(room);
     const controls = getControls(room);
@@ -352,55 +450,6 @@ export function initHifzRoom(): void {
     const plan = readPlan(room);
     if (plan) {
       savePlan(plan);
-    }
-  });
-  syncHifzCurtainReveal(room);
-  attachCurtainDrag(room, toggle);
-  window.addEventListener('resize', () => syncHifzCurtainReveal(room), { passive: true });
-  document.addEventListener('pointermove', () => showFocusedControls(room), { passive: true });
-  document.addEventListener('pointerdown', () => showFocusedControls(room), { passive: true });
-  document.addEventListener('focusin', () => showFocusedControls(room));
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key === 'Escape' && isHifzRoomOpen()) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        closeHifzRoom(true);
-        return;
-      }
-      showFocusedControls(room);
-      if (
-        event.key.toLowerCase() === 'h' &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        !isEditableTarget(event.target)
-      ) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (isHifzRoomOpen()) {
-          closeHifzRoom(true);
-        } else {
-          openHifzRoom();
-        }
-      }
-    },
-    true,
-  );
-  window.addEventListener('app:langchange', () => {
-    const plan = readSessionPlan(room) || getDefaultPlan();
-    renderRoomText(room);
-    if (toggleLabel) {
-      toggleLabel.textContent = label('hifz_room');
-    }
-    toggle.setAttribute('title', label('hifz_room'));
-    toggle.setAttribute('aria-label', label('hifz_room'));
-    closeButton?.setAttribute('aria-label', `${label('close')} ${label('hifz_room')}`);
-    updateDirection(room, toggle);
-    refreshForm(room, plan);
-    if (room.classList.contains('hifz-room-focused')) {
-      updateFocusedSession(room, plan);
     }
   });
 }
