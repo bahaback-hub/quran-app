@@ -697,6 +697,7 @@ export default {
   previous_page: 'Halaman Sebelumnya',
 
   settings_imported: '{0} tetapan diimport',
+  settings_no_valid_entries: 'Tiada tetapan sah untuk diimport daripada fail ini',
   failed_ayah: 'Ayat gagal',
 
   // === Luar Talian ===

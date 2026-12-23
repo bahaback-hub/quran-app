@@ -368,7 +368,14 @@ export function __n(key: string, count: number, params?: Record<string, string |
   if (val && typeof val === 'object' && !Array.isArray(val)) {
     const pluralObj = val as Record<PluralForm, string>;
     const rule = getPluralRules(currentLang).select(count) as PluralForm;
-    const selectedForm = pluralObj[rule] ?? pluralObj.other ?? '';
+    // A bundle must never miss a plural form, but one that does should still
+    // render its closest defined form — a missing form is no reason to hand
+    // the user an empty toast.
+    const selectedForm =
+      pluralObj[rule] ??
+      pluralObj.other ??
+      Object.values(pluralObj).find((form) => typeof form === 'string' && form.length > 0) ??
+      '';
     return substitutePluralPlaceholders(selectedForm, count, params);
   }
 

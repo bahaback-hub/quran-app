@@ -696,6 +696,7 @@ export default {
   previous_page: 'Halaman Sebelumnya',
 
   settings_imported: '{0} pengaturan diimpor',
+  settings_no_valid_entries: 'Tidak ada pengaturan yang valid untuk diimpor dari berkas ini',
   failed_ayah: 'Ayat gagal',
 
   // === Luring ===

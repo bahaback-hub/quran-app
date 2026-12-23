@@ -333,6 +333,15 @@ describe('single-source settings lists (N-13)', () => {
     }
   });
 
+  it('allowlists every key that has a validator (no dead validator)', () => {
+    // The other direction of the lock: a validator whose key is not in the
+    // allowlist can never run — the exact shape of the N-13 dead tv_mode
+    // validator bug. Both directions together pin the lists at 46 = 46.
+    for (const key of Object.keys(SETTING_TYPE_VALIDATORS)) {
+      expect(ALLOWED_SETTINGS_KEYS.has(key), `${key} must be allowlisted`).toBe(true);
+    }
+  });
+
   it('accepts the previously-dropped keys with valid values', () => {
     expect(SETTING_TYPE_VALIDATORS['deep_night_mode']!(true)).toBe(true);
     expect(SETTING_TYPE_VALIDATORS['pitch_freq']!(440)).toBe(true);

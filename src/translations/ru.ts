@@ -681,6 +681,7 @@ export default {
   previous_page: 'Предыдущая страница',
 
   settings_imported: '{0} настроек импортировано',
+  settings_no_valid_entries: 'В этом файле нет корректных настроек для импорта',
   failed_ayah: 'Не удалось загрузить аят',
 
   // === Offline ===

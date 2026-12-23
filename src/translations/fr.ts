@@ -681,6 +681,7 @@ export default {
   previous_page: 'Page précédente',
 
   settings_imported: '{0} paramètres importés',
+  settings_no_valid_entries: 'Aucun paramètre valide à importer dans ce fichier',
   failed_ayah: 'Ayah échouée',
 
   // === Offline ===

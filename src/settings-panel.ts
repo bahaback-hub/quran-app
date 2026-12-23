@@ -388,6 +388,12 @@ export function importSettings(): void {
             imported++;
           }
         });
+        if (imported === 0) {
+          // Nothing to apply: an error beats toasting "0 imported" and
+          // reloading a page whose settings did not change.
+          showToast(__('settings_no_valid_entries'), 'error');
+          return;
+        }
         showToast(`${__('success')} ${__('settings_imported', String(imported))}`, 'success');
         setTimeout(() => location.reload(), 1500);
       } catch {

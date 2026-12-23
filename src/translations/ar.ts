@@ -677,6 +677,7 @@ export default {
   previous_page: 'الصفحة السابقة',
 
   settings_imported: 'تم استيراد {0} إعداد',
+  settings_no_valid_entries: 'لا توجد إعدادات صالحة للاستيراد في هذا الملف',
   failed_ayah: 'فشل في الآية',
 
   // === عدم الاتصال ===

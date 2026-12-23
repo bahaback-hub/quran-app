@@ -677,6 +677,7 @@ export default {
   previous_page: 'Previous Page',
 
   settings_imported: '{0} settings imported',
+  settings_no_valid_entries: 'No valid settings to import in this file',
   failed_ayah: 'Failed ayah',
 
   // === Offline ===

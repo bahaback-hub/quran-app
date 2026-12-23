@@ -384,6 +384,23 @@ describe('item action buttons', () => {
     expect(document.getElementById('adhkarDeleteItemModal')).toBeNull();
   });
 
+  it('does not confirm deletion of an item that no longer exists', () => {
+    openPanel();
+    // The panel was rendered while the item existed; the customization then
+    // changed elsewhere (another tab, a restore), so the clicked button is
+    // stale. Edit and copy already bail on a missing item — delete must too.
+    const morning = dataLayer.categories[0]!;
+    const originalItems = morning.items;
+    morning.items = originalItems.filter((i) => i.id !== 'm1');
+    try {
+      clickAction('delete-item', 'm1');
+      expect(document.getElementById('adhkarDeleteItemModal')).toBeNull();
+      expect(dataLayer.deleteAdhkarItem).not.toHaveBeenCalled();
+    } finally {
+      morning.items = originalItems;
+    }
+  });
+
   it('asks before resetting customizations, then resets them on confirm', () => {
     openPanel();
     clickAction('reset-custom');

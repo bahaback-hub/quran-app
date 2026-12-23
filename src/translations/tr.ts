@@ -696,6 +696,7 @@ export default {
   previous_page: 'Önceki Sayfa',
 
   settings_imported: '{0} ayar içe aktarıldı',
+  settings_no_valid_entries: 'Bu dosyada içe aktarılacak geçerli ayar yok',
   failed_ayah: 'Başarısız ayet',
 
   // === Çevrimdışı ===

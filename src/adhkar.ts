@@ -649,6 +649,12 @@ function copyAdhkarItemText(itemId: string, categoryId: string): void {
 
 /** Confirm deletion of an item with a custom modal (no browser confirm()). */
 function confirmDeleteItem(itemId: string, categoryId: string): void {
+  // The rendered button can outlive its item (the customization changed
+  // elsewhere); edit and copy bail on a missing item, and so must delete —
+  // confirming a ghost would delete nothing yet toast "deleted".
+  if (!getCategoryItems(categoryId).some((i) => i.id === itemId)) {
+    return;
+  }
   confirmAdhkarDialog({
     id: 'adhkarDeleteItemModal',
     messageKey: 'adhkar_confirm_delete_item',

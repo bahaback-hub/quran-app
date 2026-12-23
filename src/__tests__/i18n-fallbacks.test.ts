@@ -173,10 +173,13 @@ describe('i18n fallbacks', () => {
       expect(i18n.__n('plural_other_only', 2)).toBe('2 Stück');
     });
 
-    it('returns an empty string when neither the form nor "other" exists', async () => {
+    it('falls back to the first defined form when neither the rule form nor "other" exists', async () => {
       const i18n = await import('../i18n.js');
       await i18n.setLang('de');
-      expect(i18n.__n('plural_one_only', 2)).toBe('');
+      // "two" matches neither the "one" form nor "other"; the incomplete
+      // bundle must still render its one defined form, not an empty string
+      // that would surface as a blank toast.
+      expect(i18n.__n('plural_one_only', 2)).toBe('ein Stück');
       expect(i18n.__n('plural_one_only', 1)).toBe('ein Stück');
     });
 

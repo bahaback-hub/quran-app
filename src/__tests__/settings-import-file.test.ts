@@ -44,8 +44,8 @@ let fileInput: HTMLInputElement | undefined;
 
 /**
  * Timers the import left pending. It schedules exactly one — the page reload
- * that makes the imported values take effect — and only after a successful
- * parse. They are never fired here: jsdom cannot reload a page.
+ * that makes the imported values take effect — and only when at least one
+ * entry was written. They are never fired here: jsdom cannot reload a page.
  */
 function pendingTimers(): number {
   return vi.getTimerCount();
@@ -63,6 +63,15 @@ function writtenSettings(): Record<string, unknown> {
  */
 function expectImported(count: number): void {
   expect(showToast).toHaveBeenCalledWith(`success settings_imported:${count}`, 'success');
+}
+
+/**
+ * The file was read and parsed, but nothing in it was importable: the user
+ * hears an error and the page is not reloaded — there is nothing to apply.
+ */
+function expectRefused(): void {
+  expect(showToast).toHaveBeenCalledWith('settings_no_valid_entries', 'error');
+  expect(pendingTimers()).toBe(0);
 }
 
 /**
@@ -155,7 +164,7 @@ describe('importing settings from a file', () => {
     it('skips keys that are not settings, including prototype keys', () => {
       pick({ app_version: '2.3.1', constructor: { polluted: true }, ['__proto__']: { polluted: true } });
       expect(storage.set).not.toHaveBeenCalled();
-      expectImported(0);
+      expectRefused();
       expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
     });
 
@@ -167,7 +176,7 @@ describe('importing settings from a file', () => {
     it('skips a null value instead of overwriting the saved setting', () => {
       pick({ font_size: null, city: null });
       expect(storage.set).not.toHaveBeenCalled();
-      expectImported(0);
+      expectRefused();
     });
 
     it.each([
@@ -185,14 +194,14 @@ describe('importing settings from a file', () => {
     ])('refuses %s', (_label, key, value) => {
       pick({ [key]: value });
       expect(storage.set).not.toHaveBeenCalled();
-      expectImported(0);
+      expectRefused();
     });
 
     it('refuses a number too large for JSON to hold', () => {
       // 1e999 is valid JSON that parses to Infinity.
       pickRaw('{"tafsir_sheet_height":1e999,"tafsir_curtain_reveal":1e999}');
       expect(storage.set).not.toHaveBeenCalled();
-      expectImported(0);
+      expectRefused();
     });
 
     it.each([
@@ -203,7 +212,7 @@ describe('importing settings from a file', () => {
     ])('refuses adhkar_settings with %s', (_label, adhkarSettings) => {
       pick({ adhkar_settings: adhkarSettings });
       expect(storage.set).not.toHaveBeenCalled();
-      expectImported(0);
+      expectRefused();
     });
 
     it('refuses an allowlisted key whose validator is missing', () => {
@@ -248,6 +257,15 @@ describe('importing settings from a file', () => {
       pickRaw('{"font_size": 32,');
       expect(storage.set).not.toHaveBeenCalled();
       expect(showToast).toHaveBeenCalledWith('error_invalid_data', 'error');
+      expect(pendingTimers()).toBe(0);
+    });
+
+    it('reports a file with no valid entries and does not reload', () => {
+      // Valid JSON, but not a single importable setting: toasting
+      // "0 imported" and reloading the page would change nothing.
+      pick({ app_version: '2.3.1', onboarding_seen: true });
+      expect(storage.set).not.toHaveBeenCalled();
+      expect(showToast).toHaveBeenCalledWith('settings_no_valid_entries', 'error');
       expect(pendingTimers()).toBe(0);
     });
 

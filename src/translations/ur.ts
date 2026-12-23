@@ -678,6 +678,7 @@ export default {
   previous_page: 'پچھلا صفحہ',
 
   settings_imported: '{0} ترتیبات درآمد ہوئیں',
+  settings_no_valid_entries: 'اس فائل میں درآمد کے لیے کوئی درست ترتیبات نہیں',
   failed_ayah: 'آیت ناکام',
 
   // === Offline ===
