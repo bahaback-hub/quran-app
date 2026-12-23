@@ -33,6 +33,10 @@ coverage/
 playwright-report/
 test-results/
 
+# Lighthouse CI (reports written by a local `lhci autorun`)
+lighthouseci/
+.lighthouseci/
+
 # Capacitor
 android/app/src/main/assets/public/
 

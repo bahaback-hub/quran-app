@@ -64,7 +64,6 @@ jobs:
             accessibility: Math.round((report.categories.accessibility?.score || 0) * 100),
             bestPractices: Math.round((report.categories['best-practices']?.score || 0) * 100),
             seo: Math.round((report.categories.seo?.score || 0) * 100),
-            pwa: Math.round((report.categories.pwa?.score || 0) * 100),
             metrics: {
               fcp: report.audits['first-contentful-paint']?.displayValue,
               lcp: report.audits['largest-contentful-paint']?.displayValue,
@@ -109,7 +108,6 @@ jobs:
               `| Accessibility | ${scores.accessibility} | ${emoji(scores.accessibility)} |`,
               `| Best Practices | ${scores.bestPractices} | ${emoji(scores.bestPractices)} |`,
               `| SEO | ${scores.seo} | ${emoji(scores.seo)} |`,
-              `| PWA | ${scores.pwa} | ${emoji(scores.pwa)} |`,
               '',
               '### Core Web Vitals',
               '',
