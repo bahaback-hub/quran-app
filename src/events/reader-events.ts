@@ -303,7 +303,10 @@ export function bindMiscEvents(): void {
     if (document.documentElement.dataset['adhkarEventsBound'] === 'true') {
       return;
     }
-    dom.adhkarBtn?.setAttribute('data-adhkar-trigger-bound', 'true');
+    // wireAdhkarEvents binds the standing toggle listener itself. Nothing may
+    // mark the button as bound before it runs: the flag used to be set here,
+    // which made wireAdhkarEvents skip its listener, so a click before the
+    // module loaded opened the panel once and left the button dead.
     void loadAdhkarModule().then(({ wireAdhkarEvents, toggleAdhkarPanel }) => {
       wireAdhkarEvents();
       toggleAdhkarPanel();

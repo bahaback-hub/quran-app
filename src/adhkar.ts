@@ -620,24 +620,28 @@ function copyAdhkarItemText(itemId: string, categoryId: string): void {
   if (!item) {
     return;
   }
+  // execCommand fallback: used when the Clipboard API rejects the write, and
+  // as the only path on origins that expose no navigator.clipboard at all
+  // (plain HTTP, older WebViews).
+  const fallbackCopy = () => {
+    const ta = document.createElement('textarea');
+    ta.value = item.text;
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast(__('copied'), 'success');
+    } catch {
+      showToast(__('copy_error'), 'error');
+    }
+    ta.remove();
+  };
   try {
-    navigator.clipboard?.writeText(item.text).then(
-      () => showToast(__('copied'), 'success'),
-      () => {
-        // Fallback: use execCommand
-        const ta = document.createElement('textarea');
-        ta.value = item.text;
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand('copy');
-          showToast(__('copied'), 'success');
-        } catch {
-          showToast(__('copy_error'), 'error');
-        }
-        ta.remove();
-      },
-    );
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(item.text).then(() => showToast(__('copied'), 'success'), fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
   } catch {
     showToast(__('copy_error'), 'error');
   }
@@ -684,9 +688,10 @@ export { startAdhkarNotificationScheduler, stopAdhkarNotificationScheduler, chec
 
 export function wireAdhkarEvents(): void {
   document.documentElement.dataset['adhkarEventsBound'] = 'true';
-  if (dom.adhkarBtn?.dataset['adhkarTriggerBound'] !== 'true') {
-    dom.adhkarBtn?.addEventListener('click', toggleAdhkarPanel);
-  }
+  // addEventListener ignores a listener that is already registered with the
+  // same callback, so the idle init and the lazy path in reader-events can
+  // both wire the events without the panel toggling twice per click.
+  dom.adhkarBtn?.addEventListener('click', toggleAdhkarPanel);
   dom.adhkarCloseBtn?.addEventListener('click', closeAdhkarPanel);
   dom.adhkarNotifOpenBtn?.addEventListener('click', () => {
     dismissAdhkarNotification();
