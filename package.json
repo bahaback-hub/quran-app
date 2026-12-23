@@ -76,7 +76,8 @@
     "rimraf": {
       "glob": "^14.0.6"
     },
-    "tar": "^8.0.2"
+    "tar": "^8.0.2",
+    "plist": "5.0.1"
   },
   "sideEffects": false,
   "repository": {
