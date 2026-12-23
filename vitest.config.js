@@ -24,16 +24,19 @@ export default defineConfig({
     disableConsoleIntercept: true,
     coverage: {
       reporter: ['text', 'html', 'json-summary', 'json'],
-      // Enforced thresholds — current baseline is lines 86.85%, branches 75.06%,
-      // functions 85.37%, statements 86.35%. The floors sit ~1.5-2 points below
-      // the baseline so ordinary coverage jitter does not fail CI, while any
-      // silent regression below them stops the build (the previous floors of
-      // 80/70 left too much room for unnoticed drift).
+      // Enforced thresholds — current baseline (2026-12) is lines 90.91%,
+      // branches 80.22%, functions 88.94%, statements 90.47%. The floors sit
+      // 1.5-2.2 points below the baseline so ordinary coverage jitter does
+      // not fail CI, while any silent regression below them stops the build.
+      // Raise the floors whenever the baseline moves: the previous floors
+      // (lines 85, functions 84, branches 73, statements 85) had drifted
+      // 3.2-5.5 points under the code and let the branch figure drift
+      // without a signal.
       thresholds: {
-        lines: 85,
-        functions: 84,
-        branches: 73,
-        statements: 85,
+        lines: 89,
+        functions: 87,
+        branches: 78,
+        statements: 89,
       },
       exclude: [
         'src/translations/**',
