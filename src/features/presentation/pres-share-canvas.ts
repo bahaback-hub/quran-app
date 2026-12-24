@@ -116,7 +116,7 @@ export function drawFallbackBackground(ctx: CanvasRenderingContext2D, width: num
   ctx.fillRect(0, 0, width, height);
 }
 
-export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.trim().split(/\s+/);
   const lines: string[] = [];
   let line = '';

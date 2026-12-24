@@ -35,7 +35,7 @@ function rerenderCategory(categoryId: string): void {
  * Generic dialog for adding/editing an adhkar item.
  * Used by both "add new" and "edit existing" flows.
  */
-export function openItemDialog(opts: {
+function openItemDialog(opts: {
   categoryId: string;
   itemId?: string;
   initialText?: string;

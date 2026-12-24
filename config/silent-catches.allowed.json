@@ -37,7 +37,7 @@
       "reason": "bundled translation file unreadable → null → caller renders Arabic-only, same as before the bundled fallback existed"
     },
     {
-      "file": "src/ayah-modal.ts",
+      "file": "src/features/ayah-modal/ayah-modal-audio.ts",
       "fn": "onAudioEnded",
       "anchor": "/* noop */",
       "kind": "catch-empty-block",
@@ -205,7 +205,7 @@
       "reason": "background paint is best-effort — the surface is decorative only"
     },
     {
-      "file": "src/features/presentation/presentation-share-export.ts",
+      "file": "src/features/presentation/pres-share-video.ts",
       "fn": "drawVideoFrame",
       "anchor": "// Keep the fallback if an animated source changes while the video is exporting.",
       "kind": "catch-empty-block",
@@ -317,21 +317,21 @@
       "reason": "optional audio timings ratio fails → null → the caller falls back"
     },
     {
-      "file": "src/surah-loader.ts",
+      "file": "src/surah-load-paths.ts",
       "fn": "fetchSurahTextData",
       "anchor": "/* no local bundle — fall back to API */",
       "kind": "catch-empty-block",
       "reason": "no local text bundle — fall back to the API text"
     },
     {
-      "file": "src/surah-loader.ts",
+      "file": "src/surah-load-paths.ts",
       "fn": "renderOfflineFallback",
       "anchor": "/* local fallback also failed — fall through to error display */",
       "kind": "catch-empty-block",
       "reason": "the local fallback also failed — fall through to the error display"
     },
     {
-      "file": "src/surah-loader.ts",
+      "file": "src/surah-load-paths.ts",
       "fn": "_refreshSurahFromAPI",
       "anchor": "// Background refresh failure is silent — the cached data is still displayed",
       "kind": "catch-empty-block",

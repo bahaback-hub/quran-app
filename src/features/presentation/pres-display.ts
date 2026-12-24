@@ -339,7 +339,7 @@ export function updateDisplay(): void {
   preparePresentationShareImage();
 }
 
-export function updateSurahNavigationButtons(): void {
+function updateSurahNavigationButtons(): void {
   const applyState = (button: HTMLElement | null, disabled: boolean): void => {
     if (!button) {
       return;

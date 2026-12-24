@@ -70,7 +70,7 @@ export async function prepareTajweedForSurah(surahNum: number): Promise<void> {
  * Everything a load needs after the shared reset: the request signal, the
  * cache identity, and the reciter flags each branch reads.
  */
-export interface SurahLoadContext {
+interface SurahLoadContext {
   signal: AbortSignal;
   cacheKey: string;
   reciterInfo: ReciterInfo;
@@ -156,7 +156,7 @@ export function beginSurahLoad(surahNum: number, currentLoad: number): SurahLoad
  * MP3QURAN sources rebuild per-ayah URLs from the reciter template; API
  * sources keep the per-ayah URLs the provider returned.
  */
-export function applyCachedSurahData(entry: CachedSurahEntry, surahNum: number, ctx: SurahLoadContext): void {
+function applyCachedSurahData(entry: CachedSurahEntry, surahNum: number, ctx: SurahLoadContext): void {
   state.surahData = entry.text as unknown as SurahData;
   if (ctx.isMp3quran) {
     state.ayahsAudios = entry.text.ayahs.map(() => buildAudioUrl(ctx.reciterInfo, surahNum) || '');
@@ -238,7 +238,7 @@ export async function tryIdbCache(surahNum: number, opts: LoadSurahOptions, ctx:
  * loads a different surah, and debounces so fast navigation coalesces into at
  * most one request for the most recently opened surah.
  */
-export function scheduleBackgroundRefresh(surahNum: number, ctx: SurahLoadContext): void {
+function scheduleBackgroundRefresh(surahNum: number, ctx: SurahLoadContext): void {
   if (!navigator.onLine) {
     return;
   }
@@ -434,7 +434,7 @@ export async function renderOfflineFallback(
 }
 
 /** Clear the loading affordances once a cached surah has been rendered. */
-export function clearSurahLoadingState(): void {
+function clearSurahLoadingState(): void {
   state.loadingSurah = null;
   dom.surahContent?.classList.remove('is-loading');
   dom.surahContent?.setAttribute('aria-busy', 'false');

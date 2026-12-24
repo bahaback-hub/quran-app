@@ -29,7 +29,7 @@ export const VIDEO_EXPORT_TAIL_MS = 900;
 export const VIDEO_AUDIO_END_GUARD_MS = 140;
 export const VIDEO_AUDIO_STALL_MS = 12_000;
 
-export interface AlafasyTiming {
+interface AlafasyTiming {
   audioUrl: string;
   startSeconds: number;
   endSeconds: number;
