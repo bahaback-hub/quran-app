@@ -151,22 +151,37 @@ Key modules:
 
 ### Known Large Files (Refactor Candidates)
 
-These files are large and would benefit from being split by feature:
+Round 8 (2026-12-23) split the six remaining giants; no source file is over
+~500 lines anymore. The split seams, for future maintenance:
 
-- `adhkar.ts` (~29KB) — already split: `adhkar-personal.ts` holds the
-  personal-adhkar UI/dialogs and `adhkar-store.ts` the shared settings store
+- `surah-loader.ts` — `surah-audio.ts` owns the audio pipeline (MP3QURAN/
+  reciter download helpers, timings, generation counter); `surah-load-paths.ts`
+  owns the load strategies (memory/IDB cache, network fetch, debounced
+  background refresh, offline fallbacks); the orchestrator `loadSurah()` +
+  `toggleTranslation()` stay in `surah-loader.ts`
+- `adhkar.ts` — `adhkar-personal.ts` holds the personal-adhkar UI/dialogs and
+  `adhkar-store.ts` the shared settings store; `adhkar-item-dialogs.ts` owns
+  the item add/edit/copy/delete/reset dialogs (re-render via injected callback)
+- `ayah-modal.ts` — `features/ayah-modal/ayah-modal-audio.ts` owns the reciter
+  select + per-ayah player + download (DOM map and current-ayah accessor
+  injected once by `initAyahModal()`)
+- `mushaf-renderer.ts` — `mushaf-page-data.ts` owns the page-layout fetch
+  pipeline (LRU cache + SEC-06 integrity check); `mushaf-font-loader.ts` owns
+  QCF4 font loading/verification; `mushaf-layout-geometry.ts` owns the glyph
+  measuring + line/word layout math (re-exported from `mushaf-renderer.ts` so
+  the highlight overlay keeps its import path)
+- `presentation.ts` — `pres-display.ts` owns the paint surface (background
+  modes, fitted ayah text, control buttons, picker state); the lifecycle
+  (open/close/init/keyboard) stays in `presentation.ts`
+- `presentation-share-export.ts` — `pres-share-canvas.ts` owns the drawing
+  helpers/loaders/export constants; `pres-share-video.ts` owns the Alafasy
+  timing fetch + MediaRecorder capture; the blob caches and public entry
+  points stay in `presentation-share-export.ts`
 - `prayer.ts` (~37KB) — already split: `qibla.ts` holds the Qibla compass
-- `surah-loader.ts` — already split: `surah-audio.ts` owns the audio pipeline
-  (MP3QURAN/reciter download helpers, timings, generation counter)
 - `audio.ts` (~37KB) — already split: `audio-navigation.ts` owns next/prev ayah &
   surah transitions plus the load/highlight injections, re-exported from
   `audio.ts` (the playback engine stays in `audio.ts` and injects its actions)
-
-- `mushaf-renderer.ts` (~37KB) — already split: `mushaf-page-data.ts` owns the
-  page-layout fetch pipeline (LRU cache + SEC-06 integrity check) and
-  `mushaf-font-loader.ts` owns QCF4 font loading/verification; the render math
-  and canvas painting all remain in `mushaf-renderer.ts`
-- `settings.ts` — already split: `theme.ts` owns the theme pipeline and is re-exported from `settings.ts`  
+- `settings.ts` — already split: `theme.ts` owns the theme pipeline and is re-exported from `settings.ts`
 - `pres-backgrounds.ts` (~22KB) — already split: `pres-scene-canvas.ts` owns the
   canvas animated scenes (stars/waves/aurora/particles/rain), re-exported from
   `pres-backgrounds.ts`

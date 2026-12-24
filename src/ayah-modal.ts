@@ -2,11 +2,9 @@ import { state, immutablePush, immutableSplice } from './state.js';
 import { showToast } from './ui.js';
 import { stripTashkeel, copyToClipboard } from './utils.js';
 import { hideSequentialTanweenMeem } from './uthmani-display.js';
-import { qariOption, tafsirLoading, tafsirContent, tafsirErrorMessage } from './templates.js';
-import { CONFIG } from './config.js';
+import { tafsirLoading, tafsirContent, tafsirErrorMessage } from './templates.js';
 import { loadSurah } from './surah-loader.js';
 import { storage } from './storage.js';
-import { RECITERS, getReciterById, buildAudioUrl, getReciterDisplayName } from './reciters.js';
 import { fetchTafsirText } from './tafsir.js';
 import { apiFetch } from './api-client.js';
 import { __, getTafsirName } from './i18n.js';
@@ -15,16 +13,21 @@ import { shareText } from './share.js';
 import { initContemplation, openContemplation, syncContemplationAction } from './contemplation.js';
 import { setAyahModalAdapter } from './surah-render.js';
 import { setTrustedHtml } from './safe-html.js';
+import {
+  initModalAudio,
+  populateQaris,
+  toggleModalAudio,
+  pauseModalAudio,
+  resetAudio,
+  onAudioTime,
+  onAudioEnded,
+  formatTime,
+  downloadModalAyah,
+  type AudioDomMap,
+  type CurrentAyah,
+} from './features/ayah-modal/ayah-modal-audio.js';
 
 /* ===================== TYPES ===================== */
-
-/** Reciter entry shape. */
-interface ReciterEntry {
-  id: string;
-  name: string;
-  source: 'api' | 'mp3quran';
-  server?: string;
-}
 
 /** Cached modal ayah state. */
 interface ModalAyahData {
@@ -73,10 +76,6 @@ let modalEl: HTMLElement | null;
 const M: ModalDomMap = {} as ModalDomMap;
 
 let current: ModalAyahData | null = null;
-
-let ayahAudios: string[] = [];
-
-let audioLoadSurah: number | null = null;
 
 function getLocalizedModalSurahName(surah: number, fallbackName: string): string {
   const isArabicInterface = document.documentElement.lang === 'ar' || !document.documentElement.lang;
@@ -131,6 +130,9 @@ function cache(): void {
 
 export function initAyahModal(): void {
   cache();
+  // Hand the audio cluster its DOM slice and the current-ayah accessor (the
+  // audio module keeps its own per-surah audio list state since round 8).
+  initModalAudio(M as unknown as AudioDomMap, () => current as CurrentAyah | null);
   refreshLocalizedModalText();
   bind();
   initContemplation();
@@ -458,185 +460,6 @@ function shareModalAyah(): void {
   }
   const text: string = `﴿${current.text}﴾ — ${current.surahName}، ${__('ayah')} ${current.ayah}`;
   void shareText(text);
-}
-
-/* ===================== AUDIO ===================== */
-
-function populateQaris(): void {
-  if (!M.ayahModalQariSelect) {
-    return;
-  }
-  setTrustedHtml(
-    M.ayahModalQariSelect,
-    RECITERS.map((r: ReciterEntry) => qariOption(r.id, getReciterDisplayName(r))).join(''),
-  );
-}
-
-async function ensureModalAudio(): Promise<void> {
-  if (!current) {
-    return;
-  }
-  const reciterId: string = M.ayahModalQariSelect?.value || CONFIG.DEFAULT_RECITER;
-  if (audioLoadSurah === current.surah && ayahAudios.length) {
-    return;
-  }
-  const reciterInfo: ReciterEntry = getReciterById(reciterId) as ReciterEntry;
-  if (reciterInfo.source === 'mp3quran') {
-    ayahAudios = [buildAudioUrl(reciterInfo, current.surah)!];
-    audioLoadSurah = current.surah;
-    return;
-  }
-  try {
-    const d: import('./types.js').QuranApiResponse<{ ayahs: { audio: string }[] }> = await apiFetch(
-      `/surah/${current.surah}/${reciterId}`,
-      { silent: true },
-    );
-    if (d?.data?.ayahs) {
-      ayahAudios = d.data.ayahs.map((a: { audio: string }) => a.audio);
-      audioLoadSurah = current.surah;
-    }
-  } catch {
-    ayahAudios = [];
-    audioLoadSurah = null;
-  }
-}
-
-function toggleModalAudio(): void {
-  if (!current) {
-    return;
-  }
-  const player: HTMLAudioElement | null = M.ayahModalAudioPlayer;
-  if (!player) {
-    return;
-  }
-  if (!player.paused) {
-    player.pause();
-    M.ayahModalPlayBtn!.textContent = __('ayah_modal_play');
-    return;
-  }
-
-  // Use existing state audio if same surah is loaded
-  const cur = current; // capture to satisfy TS null check after early return above
-  const surahData = state.surahData as Record<string, unknown> | null;
-  if (surahData?.['number'] === cur!.surah && state.ayahsAudios?.length) {
-    // Find surah-internal index instead of using absolute Quran index
-    const surahAyahs = (surahData as Record<string, unknown[]>)['ayahs'];
-    let surahInternalIdx = -1;
-    if (Array.isArray(surahAyahs)) {
-      surahInternalIdx = surahAyahs.findIndex(
-        (a: unknown) => (a as Record<string, unknown>)?.['numberInSurah'] === cur!.ayah,
-      );
-    }
-    const audioIdx = surahInternalIdx >= 0 ? surahInternalIdx : cur!.ayah - 1;
-    const url: string | undefined = state.ayahsAudios[audioIdx];
-    if (url) {
-      player.src = url;
-      player
-        .play()
-        .then(() => {
-          M.ayahModalPlayBtn!.textContent = __('ayah_modal_pause');
-        })
-        .catch(() => showToast(__('audio_error'), 'error'));
-      return;
-    }
-  }
-
-  ensureModalAudio().then(() => {
-    if (!current) {
-      return;
-    }
-    // Use the ayah's 1-based number to index into ayahAudios (sorted by ayah order).
-    // ayahAudios[0] would always play the first ayah of the surah, regardless of
-    // which ayah the user opened the modal for.
-    const audioIdx = Math.max(0, current.ayah - 1);
-    const url: string | undefined = ayahAudios[audioIdx];
-    if (!url) {
-      showToast(__('no_audio_ayah'), 'error');
-      return;
-    }
-    player.src = url;
-    player
-      .play()
-      .then(() => {
-        M.ayahModalPlayBtn!.textContent = __('ayah_modal_pause');
-      })
-      .catch(() => showToast(__('audio_error'), 'error'));
-  });
-}
-
-function pauseModalAudio(): void {
-  const player: HTMLAudioElement | null = M.ayahModalAudioPlayer;
-  if (player) {
-    player.pause();
-    M.ayahModalPlayBtn!.textContent = __('ayah_modal_play');
-  }
-}
-
-function resetAudio(): void {
-  const player: HTMLAudioElement | null = M.ayahModalAudioPlayer;
-  const slider: HTMLInputElement | null = M.ayahModalAudioSlider;
-  if (player) {
-    player.pause();
-    player.removeAttribute('src');
-    player.load();
-  }
-  M.ayahModalPlayBtn!.textContent = __('ayah_modal_play');
-  M.ayahModalAudioCurrent!.textContent = '0:00';
-  M.ayahModalAudioDuration!.textContent = '0:00';
-  if (slider) {
-    slider.value = '0';
-    slider.max = '100';
-  }
-  audioLoadSurah = null;
-  ayahAudios = [];
-}
-
-function onAudioTime(): void {
-  const p: HTMLAudioElement | null = M.ayahModalAudioPlayer;
-  const slider: HTMLInputElement | null = M.ayahModalAudioSlider;
-  if (!p || !p.duration) {
-    return;
-  }
-  M.ayahModalAudioCurrent!.textContent = formatTime(p.currentTime);
-  if (slider) {
-    slider.value = String(Math.floor(p.currentTime));
-  }
-}
-
-function onAudioEnded(): void {
-  const player: HTMLAudioElement | null = M.ayahModalAudioPlayer;
-  const chk: HTMLInputElement | null = M.ayahModalRepeatChk;
-  M.ayahModalPlayBtn!.textContent = __('ayah_modal_play');
-  if (chk?.checked && player) {
-    player.currentTime = 0;
-    player.play().catch(() => {
-      /* noop */
-    });
-  }
-}
-
-function formatTime(secs: number): string {
-  if (!secs || !isFinite(secs)) {
-    return '0:00';
-  }
-  const m: number = Math.floor(secs / 60);
-  const s: number = Math.floor(secs % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-function downloadModalAyah(): void {
-  if (!current) {
-    return;
-  }
-  const player: HTMLAudioElement | null = M.ayahModalAudioPlayer;
-  if (!player || !player.src) {
-    showToast(__('play_ayah_first'), 'error');
-    return;
-  }
-  const a: HTMLAnchorElement = document.createElement('a');
-  a.href = player.src;
-  a.download = `ayah-${current.surah}-${current.ayah}.mp3`;
-  a.click();
 }
 
 /* ===================== TAFSIR TABS ===================== */

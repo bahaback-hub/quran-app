@@ -28,7 +28,7 @@ const layoutCss = readFileSync(resolve(ROOT, 'src', 'css', 'layout.css'), 'utf8'
 const readerRailCss = readFileSync(resolve(ROOT, 'src', 'css', 'reader-rail.css'), 'utf8');
 const indexHtml = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
 const hifzRoom = readFileSync(resolve(ROOT, 'src', 'hifz-room.ts'), 'utf8');
-const loader = readFileSync(resolve(ROOT, 'src', 'surah-loader.ts'), 'utf8');
+const loadPaths = readFileSync(resolve(ROOT, 'src', 'surah-load-paths.ts'), 'utf8');
 
 function ruleBody(selector: string): string {
   const start = surahCss.indexOf(selector);
@@ -108,11 +108,11 @@ describe('no layout shift from the loading reader', () => {
   it('keeps the loading class on for the whole render', () => {
     // The reservation is worthless if the class is dropped before the verses
     // are in the DOM, so both the add and the remove must exist.
-    expect(loader).toMatch(/surahContent\.classList\.add\('is-loading'\)/);
-    expect(loader).toMatch(/surahContent\?\.classList\.remove\('is-loading'\)/);
+    expect(loadPaths).toMatch(/surahContent\.classList\.add\('is-loading'\)/);
+    expect(loadPaths).toMatch(/surahContent\?\.classList\.remove\('is-loading'\)/);
     // renderSurah must run before the class comes off.
-    const render = loader.indexOf('renderSurah(cached.text)');
-    const remove = loader.indexOf("classList.remove('is-loading')");
+    const render = loadPaths.indexOf('renderSurah(cached.text)');
+    const remove = loadPaths.indexOf("classList.remove('is-loading')");
     expect(render).toBeGreaterThan(-1);
     expect(remove).toBeGreaterThan(render);
   });

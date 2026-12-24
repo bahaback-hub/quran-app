@@ -127,11 +127,13 @@ Tree-shaking is maximized via `"sideEffects": false` in `package.json` and
 - **Higher implementation effort for UI** — every DOM update is manual.
   The team must discipline itself to use `subscribe()` callbacks and
   `escapeHtml()` consistently.
-- **Large source files** — several modules (`adhkar.ts`, `prayer.ts`,
+- **Large source files** — modules tend to grow (`adhkar.ts`, `prayer.ts`,
   `mushaf-renderer.ts`, `audio.ts`, `surah-loader.ts`, and the per-language
-  `translations/*.ts` data files) are larger than equivalent framework
-  components because logic and data are colocated. `templates.ts` was split
-  into `templates*.ts` + `templates/` as it grew.
+  `translations/*.ts` data files) because logic and data are colocated.
+  Mitigations evolved over time: `templates.ts` was split into
+  `templates*.ts` + `templates/`, and round 8 (2026-12) split the six
+  remaining giants along feature seams (see AGENTS.md "Known Large
+  Files"); the 50 KB `check:file-size` budget now guards the ceiling.
 - **No component reuse ecosystem** — we cannot drop in a community component
   (e.g., a date picker). Every UI element is hand-built.
 - **Steeper onboarding** — new contributors familiar with React must learn
