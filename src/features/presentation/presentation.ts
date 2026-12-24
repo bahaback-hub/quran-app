@@ -7,7 +7,12 @@ import { togglePlayPause, updatePlayPauseBtn, playCurrentAyah } from '../audio/a
 import { highlightCurrentAyah, loadSurah } from '../../surah-loader.js';
 import { exitFullscreen, isFullscreen } from '../../types.js';
 import { removeAnimatedBgLayer, removeSceneCanvas } from './pres-backgrounds.js';
-import { removePresentationVideo, syncPresentationVideoPlayback, retryPresentationVideoPlayback, bindPresentationVideoVisibility } from './pres-video.js';
+import {
+  removePresentationVideo,
+  syncPresentationVideoPlayback,
+  retryPresentationVideoPlayback,
+  bindPresentationVideoVisibility,
+} from './pres-video.js';
 import { closePresentationSharePreview, initPresentationShare } from './presentation-share.js';
 import { isTvNavActive } from '../../tv-nav.js';
 import { applyPresBgMode, applyPresBgScene, applyPresBgVideo, registerSyncPresentation } from '../../settings.js';

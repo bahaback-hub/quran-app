@@ -1,19 +1,12 @@
 import { state } from './state.js';
 import { getDefaultAdhkarSettings, cloneAdhkarSettings, saveAdhkarSettings } from './adhkar-store.js';
-import {
-  renderPersonalAdhkar,
-  closeAdhkarAddDialog,
-  savePersonalAdhkar,
-} from './adhkar-personal.js';
+import { renderPersonalAdhkar, closeAdhkarAddDialog, savePersonalAdhkar } from './adhkar-personal.js';
 import { dom } from './dom.js';
 import { requireDom } from './dom-require.js';
 import { storage } from './storage.js';
 import { showToast, hydrateProgressFills } from './ui.js';
 import { adhkarTab, adhkarCategoryTitle, escapeHtml } from './templates.js';
-import {
-  ADHKAR_DATA,
-  getCategoryItems,
-} from './adhkar-data.js';
+import { ADHKAR_DATA, getCategoryItems } from './adhkar-data.js';
 import { __ } from './i18n.js';
 import {
   checkAdhkarNotifications,

@@ -87,7 +87,12 @@ export function getShareDimensions(): { width: number; height: number; isWide: b
   };
 }
 
-export function drawCover(ctx: CanvasRenderingContext2D, image: CanvasImageSource, width: number, height: number): void {
+export function drawCover(
+  ctx: CanvasRenderingContext2D,
+  image: CanvasImageSource,
+  width: number,
+  height: number,
+): void {
   const source = image as HTMLImageElement;
   const video = image as HTMLVideoElement;
   const sourceWidth = video.videoWidth || source.naturalWidth || source.width;

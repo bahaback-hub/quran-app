@@ -30,7 +30,6 @@ import { computeMushafLineLayout, getPageFont } from './mushaf-layout-geometry.j
 // the renderer; keep those paths working.
 export { computeMushafLineLayout, computeMushafPageGeometry } from './mushaf-layout-geometry.js';
 
-
 /* ===================== INTERFACES ===================== */
 
 /** A single word laid out on a mushaf line with its measured geometry (canvas px). */
@@ -323,7 +322,6 @@ async function _renderPageInternal(
 
   return { canvas, layout: data };
 }
-
 
 const _pageTajweedCache = new Map<string, { wordIdx: number; lineIdx: number; color: string | null }[] | null>();
 

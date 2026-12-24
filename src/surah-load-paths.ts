@@ -209,11 +209,7 @@ export async function tryMemoryCache(
  * and rendered — the caller then stops. When online, a debounced background
  * refresh keeps the cached copy fresh (stale-while-revalidate).
  */
-export async function tryIdbCache(
-  surahNum: number,
-  opts: LoadSurahOptions,
-  ctx: SurahLoadContext,
-): Promise<boolean> {
+export async function tryIdbCache(surahNum: number, opts: LoadSurahOptions, ctx: SurahLoadContext): Promise<boolean> {
   const idbCached = await getCachedSurahFromIDB(ctx.cacheKey);
   if (!idbCached) {
     return false;
