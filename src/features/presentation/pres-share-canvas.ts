@@ -10,12 +10,12 @@ import { state } from '../../state.js';
 import { dom } from '../../dom.js';
 import { getAutoBackground, getNatureBgByMood } from './pres-backgrounds.js';
 
-export const PORTRAIT_EXPORT_WIDTH = 1080;
-export const PORTRAIT_EXPORT_HEIGHT = 1920;
-export const WIDE_EXPORT_WIDTH = 1920;
-export const WIDE_EXPORT_HEIGHT = 1080;
-export const GOLD = '#d8b25f';
-export const SULAIMANI_SIGNATURE = 'المصحف السليماني';
+const PORTRAIT_EXPORT_WIDTH = 1080;
+const PORTRAIT_EXPORT_HEIGHT = 1920;
+const WIDE_EXPORT_WIDTH = 1920;
+const WIDE_EXPORT_HEIGHT = 1080;
+const GOLD = '#d8b25f';
+const SULAIMANI_SIGNATURE = 'المصحف السليماني';
 
 export function getImageSource(): string | null {
   const overlay = dom.presentationOverlay;
